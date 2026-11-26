@@ -1,0 +1,22 @@
+[project]
+name = "jugglerboard"
+version = "0.1.0"
+description = "ジャグラー設定推測ボード: 台データ自動収集・蓄積・設定推測バックエンド"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+excel = ["openpyxl>=3.1"]
+test = ["pytest>=7", "openpyxl>=3.1"]
+
+[project.scripts]
+jugglerboard = "jugglerboard.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["jugglerboard*"]
+
+[tool.setuptools.package-data]
+jugglerboard = ["data/*.json", "web/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

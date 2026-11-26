@@ -5,3 +5,11 @@
 !/01_公開用_スマホ/
 !/android-app/
 !/.github/
+!/backend/
+# バックエンドの実行データ（DB・取り込みファイル・バックアップ）は上げない
+/backend/jb_data/
+jb_data/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.sqlite3

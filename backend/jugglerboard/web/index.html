@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#121316">
+<title>設定推測 自動収集</title>
+<style>
+:root{
+  --bg:#121316; --panel:#1b1d22; --panel-2:#22252c; --line:#2d3038;
+  --text:#e9e7e1; --dim:#9a9fab; --faint:#666b78;
+  --red:#e2432c; --gold:#d4af37; --green:#4caf7d; --blue:#5b9bd5;
+  --mono:'SFMono-Regular',Consolas,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:14px;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px 0;padding-top:max(10px,env(safe-area-inset-top))}
+header h1{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+header h1 .lamp{width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red)}
+nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:0 0 auto;background:none;border:0;color:var(--dim);padding:9px 12px;font-size:13px;border-bottom:2px solid transparent;cursor:pointer}
+nav button.on{color:var(--text);border-bottom-color:var(--red)}
+main{padding:12px 16px 80px;max-width:960px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h2{font-size:13.5px;margin:0 0 10px;color:var(--dim);font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.stat{background:var(--panel-2);border-radius:10px;padding:10px}
+.stat .k{font-size:11px;color:var(--dim)}
+.stat .v{font-size:19px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.stat .v small{font-size:11px;color:var(--faint);font-weight:400}
+label{display:block;font-size:12px;color:var(--dim);margin:10px 0 4px}
+input,select,textarea{width:100%;min-width:0;max-width:100%;display:block;background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:16px;font-family:inherit}
+input[type=checkbox]{width:auto;display:inline-block}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.row>*{min-width:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--red);color:#fff;border:0;border-radius:9px;padding:11px 14px;font-size:14px;font-weight:600;cursor:pointer;min-height:44px}
+.btn.sec{background:var(--panel-2);color:var(--text);border:1px solid var(--line)}
+.btn.small{min-height:34px;padding:6px 10px;font-size:12.5px}
+.btn.danger{background:transparent;color:var(--red);border:1px solid var(--red)}
+.btn:disabled{opacity:.5}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.muted{color:var(--dim);font-size:12px;line-height:1.6}
+.faint{color:var(--faint);font-size:11.5px}
+.ok{color:var(--green)} .err{color:var(--red)} .warn{color:var(--gold)}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;border:1px solid var(--line);color:var(--dim)}
+.pill.on{color:var(--green);border-color:var(--green)}
+.pill.warn{color:var(--gold);border-color:var(--gold)}
+.pill.err{color:var(--red);border-color:var(--red)}
+.list>div{border-top:1px solid var(--line);padding:10px 0}
+.list>div:first-child{border-top:0}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+.tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tbl th,.tbl td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.tbl th{color:var(--dim);font-weight:500;font-size:11.5px}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl td:first-child{white-space:normal;min-width:7em;max-width:11em}
+.unit{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--panel-2)}
+.unit .top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.unit .rank{font-weight:800;font-size:17px;width:28px}
+.unit .no{font-weight:700;font-size:16px}
+.unit .model{color:var(--dim);font-size:12px}
+.unit .ph{margin-left:auto;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
+.unit .nums{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--dim);margin:6px 0;font-variant-numeric:tabular-nums}
+.unit .nums b{color:var(--text);font-weight:600}
+.bars{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;align-items:end;height:46px;margin-top:4px}
+.bars div{background:var(--blue);border-radius:3px 3px 0 0;min-height:2px;position:relative}
+.bars div.hi{background:var(--red)}
+.barlabels{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;font-size:10.5px;color:var(--faint);text-align:center;font-variant-numeric:tabular-nums}
+details summary{cursor:pointer;color:var(--dim);font-size:12px;margin-top:6px}
+.toast{position:fixed;left:16px;right:16px;bottom:max(16px,env(safe-area-inset-bottom));background:#2b2f37;border:1px solid var(--line);border-radius:10px;padding:12px 14px;z-index:20;display:none}
+.empty{color:var(--faint);text-align:center;padding:24px 8px}
+.hidden{display:none}
+@media(min-width:720px){ .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px} }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="lamp"></span>設定推測 自動収集・分析</h1>
+  <nav id="nav">
+    <button data-tab="dash" class="on">ダッシュボード</button>
+    <button data-tab="stores">店舗</button>
+    <button data-tab="collect">データ収集</button>
+    <button data-tab="rank">設定推測</button>
+    <button data-tab="analysis">過去データ分析</button>
+    <button data-tab="settings">設定</button>
+  </nav>
+</header>
+<main id="main"></main>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const pct = p => p == null ? '-' : (p*100).toFixed(1) + '%';
+const num = v => v == null ? '<span class="faint">-</span>' : Number(v).toLocaleString();
+const sgn = v => v == null ? '<span class="faint">-</span>' : `<span class="${v>=0?'ok':'err'}">${v>=0?'+':''}${Number(v).toLocaleString()}</span>`;
+const rate = v => v == null ? '<span class="faint">-</span>' : '1/' + v;
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+
+async function api(path, opt={}){
+  const headers = {'Content-Type':'application/json'};
+  const tok = lsGet('jb_token'); if(tok) headers['X-Admin-Token'] = tok;
+  const res = await fetch('/api/' + path, {method: opt.method || 'GET', headers, body: opt.body ? JSON.stringify(opt.body) : undefined});
+  if(res.status === 401){
+    const t = prompt('管理トークンを入力してください（サーバーの JB_ADMIN_TOKEN）');
+    if(t){ lsSet('jb_token', t); return api(path, opt); }
+    throw new Error('認証が必要です');
+  }
+  const j = await res.json().catch(() => ({error:'応答を読めませんでした'}));
+  if(!res.ok) throw new Error(j.error || ('HTTP ' + res.status));
+  return j;
+}
+function toast(msg, ms=3500){ const t=$('#toast'); t.innerHTML=msg; t.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(()=>t.style.display='none', ms); }
+async function guard(fn){ try{ await fn(); }catch(e){ toast('<span class="err">'+esc(e.message)+'</span>', 6000); } }
+
+let STORES = [], MODELS = [];
+async function loadCommon(){ [STORES, MODELS] = await Promise.all([api('stores'), api('models')]); }
+const storeOptions = sel => STORES.map(s => `<option value="${s.id}" ${String(s.id)===String(sel)?'selected':''}>${esc(s.name)}</option>`).join('');
+const modelName = id => (MODELS.find(m => m.id === id) || {}).name || id;
+const PROVIDERS = {fixture:'テストデータ', minrepo:'みんレポ（許可確認後のみ）', inbox:'Excel/CSVフォルダ取り込み', manual:'手動アップロードのみ'};
+
+/* ---------------- ダッシュボード ---------------- */
+async function renderDash(){
+  const d = await api('dashboard');
+  const lr = d.last_run;
+  $('#main').innerHTML = `
+  <div class="card"><h2>概要</h2><div class="stats">
+    <div class="stat"><div class="k">最終データ取得</div><div class="v" style="font-size:14px">${esc(d.last_fetch_at ? d.last_fetch_at.replace('T',' ') : '未取得')}</div></div>
+    <div class="stat"><div class="k">登録店舗</div><div class="v">${d.stores}<small> 自動ON ${d.stores_enabled}</small></div></div>
+    <div class="stat"><div class="k">蓄積データ（台×日）</div><div class="v">${d.unit_days.toLocaleString()}<small> ${d.dates}店舗日</small></div></div>
+    <div class="stat"><div class="k">本日の取得</div><div class="v">${d.today.inserted.toLocaleString()}<small> 新規 / 更新 ${d.today.updated}</small></div></div>
+    <div class="stat"><div class="k">取得エラー</div><div class="v ${d.today.errors?'err':''}">${d.today.errors}<small> 本日 / 7日 ${d.errors_7d}</small></div></div>
+    <div class="stat"><div class="k">自動収集</div><div class="v" style="font-size:14px">${d.schedule.enabled ? '毎日 '+esc(d.schedule.time) : '<span class="warn">OFF</span>'}</div>
+      <div class="faint">${d.schedule.next_at ? '次回 '+esc(d.schedule.next_at.replace('T',' ').slice(0,16)) : ''}</div></div>
+  </div>
+  ${lr ? `<div class="muted" style="margin-top:10px">前回の実行: ${esc(lr.started_at.replace('T',' '))}（${esc(lr.trigger)}/${esc(lr.mode)}）
+     <span class="pill ${lr.status==='ok'?'on':lr.status==='partial'?'warn':'err'}">${esc(lr.status)}</span>
+     新規${lr.inserted} 更新${lr.updated} 失敗日${lr.dates_failed}</div>` : ''}
+  ${d.minrepo_permission_confirmed ? '' : `<div class="muted warn" style="margin-top:8px">みんレポからの自動取得は、利用条件の確認が済むまで停止しています（設定タブ参照）。</div>`}
+  <div class="btns"><button class="btn" onclick="guard(collectNow)">今すぐ収集</button></div>
+  </div>
+  <div class="card"><h2>最新の設定推測（各店舗の最新営業日・上位3台）</h2>
+  ${d.latest.length ? d.latest.map(s => `
+    <div style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>${esc(s.store_name)}</b> <span class="faint">${esc(s.business_date)}・${s.units}台</span>
+      <button class="btn sec small" style="margin-left:auto" onclick="openRank(${s.store_id},'${s.business_date}')">全台を見る</button></div>
+      <div class="tblwrap"><table class="tbl" style="margin-top:6px"><tr><th>順位</th><th>台番</th><th>機種</th><th>G数</th><th>BB/RB</th><th>設定4以上</th><th>信頼度</th></tr>
+      ${s.top.map(x => `<tr><td>${x.rank}</td><td>${x.unit_no}</td><td style="text-align:left">${esc(x.model_name)}</td><td>${num(x.games)}</td><td>${x.big}/${x.reg}</td><td><b>${pct(x.p_high)}</b></td><td>${esc(x.reliability)}</td></tr>`).join('') || '<tr><td colspan="7" class="faint">十分なG数の台がありません</td></tr>'}
+      </table></div></div>`).join('') : '<div class="empty">まだデータがありません。店舗を登録して収集してください。</div>'}
+  </div>`;
+}
+async function collectNow(){
+  toast('収集中…', 60000);
+  const r = await api('collect', {method:'POST', body:{mode:'new'}});
+  toast(`収集完了（${esc(r.status)}）: 新規${r.inserted} 更新${r.updated} 変更なし${r.unchanged} 失敗日${r.dates_failed}`);
+  render();
+}
+
+/* ---------------- 店舗 ---------------- */
+async function renderStores(){
+  await loadCommon();
+  const jModels = MODELS.filter(m => m.series === 'juggler');
+  $('#main').innerHTML = `
+  <div class="card"><h2>店舗を登録</h2>
+    <label>店舗名</label><input id="sName" placeholder="例: ○○ホール 駅前店">
+    <label>取得方法</label><select id="sProv">${Object.entries(PROVIDERS).map(([k,v]) => `<option value="${k}" ${k==='inbox'?'selected':''}>${esc(v)}</option>`).join('')}</select>
+    <label>店舗URL（取得元の店舗ページ）</label><input id="sUrl" placeholder="https://...">
+    <label>営業日ページURLのひな形（みんレポのみ・任意）</label><input id="sTpl" placeholder="{date} または {yyyymmdd} を含むURL">
+    <div class="faint">取得方法「Excel/CSVフォルダ取り込み」は、サーバーの inbox/&lt;店舗ID&gt;/ に置いたファイルを自動収集時に取り込みます（Excelを手作業で整形する必要はありません。既存アプリと同じ列名に対応）。</div>
+    <div class="btns"><button class="btn" onclick="guard(addStore)">登録</button></div>
+  </div>
+  <div class="card"><h2>登録済み店舗</h2><div class="list">
+  ${STORES.map(s => `<div>
+     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(s.name)}</b>
+       <span class="pill">${esc(PROVIDERS[s.provider]||s.provider)}</span>
+       <span class="pill ${s.enabled?'on':''}">${s.enabled?'自動取得ON':'自動取得OFF'}</span></div>
+     <div class="faint" style="margin-top:4px">ID ${s.id}・蓄積 ${s.unit_days}件（${esc(s.first_date||'-')}〜${esc(s.last_date||'-')}）${s.source_url?'・'+esc(s.source_url):''}</div>
+     <details><summary>編集・取得対象・取り込み</summary>
+       <label><input type="checkbox" id="en${s.id}" ${s.enabled?'checked':''}> 自動取得する</label>
+       <label>取得対象機種（未選択＝ジャグラー全機種）</label>
+       <div style="display:flex;flex-wrap:wrap;gap:4px 12px">${jModels.map(m => `<label style="margin:0;color:var(--text)"><input type="checkbox" class="tm${s.id}" value="${esc(m.id)}" ${(s.target_models||[]).includes(m.id)?'checked':''}> ${esc(m.name)}</label>`).join('')}</div>
+       <div class="row"><div><label>取得対象期間 開始</label><input type="date" id="fs${s.id}" value="${esc(s.fetch_start_date||'')}"></div>
+         <div><label>終了（空欄＝最新まで）</label><input type="date" id="fe${s.id}" value="${esc(s.fetch_end_date||'')}"></div></div>
+       <label>営業日ページURLのひな形</label><input id="tpl${s.id}" value="${esc(s.day_url_template||'')}">
+       <div class="btns"><button class="btn small" onclick="guard(()=>saveStore(${s.id}))">保存</button>
+         <button class="btn danger small" onclick="guard(()=>delStore(${s.id}))">店舗削除</button></div>
+       <label>Excel / CSV を取り込む（シート名＝機種名・既存アプリと同じ形式）</label>
+       <input type="file" accept=".xlsx,.csv" onchange="guard(()=>uploadFile(${s.id}, this))">
+       <label>特定日を登録（確認できた情報のみ）</label>
+       <div class="row"><input type="date" id="evd${s.id}"><input id="evl${s.id}" placeholder="名前（例: 周年）"></div>
+       <input id="evs${s.id}" placeholder="情報の出所（例: 店舗公式X 2026/10/01の告知）" style="margin-top:6px">
+       <div class="btns"><button class="btn sec small" onclick="guard(()=>addEvent(${s.id}))">特定日を登録</button>
+         <button class="btn sec small" onclick="guard(()=>exportPwa(${s.id}))">既存アプリ用JSONを書き出し</button></div>
+     </details></div>`).join('') || '<div class="empty">店舗がありません</div>'}
+  </div></div>`;
+}
+async function addStore(){
+  const body = {name: $('#sName').value, provider: $('#sProv').value, source_url: $('#sUrl').value || null, day_url_template: $('#sTpl').value || null};
+  await api('stores', {method:'POST', body}); toast('登録しました'); renderStores();
+}
+async function saveStore(id){
+  const tm = [...document.querySelectorAll('.tm'+id)].filter(x => x.checked).map(x => x.value);
+  await api('stores/'+id, {method:'PATCH', body:{enabled: $('#en'+id).checked, target_models: tm.length ? tm : null,
+    fetch_start_date: $('#fs'+id).value, fetch_end_date: $('#fe'+id).value, day_url_template: $('#tpl'+id).value}});
+  toast('保存しました'); renderStores();
+}
+async function delStore(id){
+  if(!confirm('この店舗を削除しますか？（蓄積済みの台データは消えません）')) return;
+  await api('stores/'+id, {method:'DELETE'}); toast('削除しました'); renderStores();
+}
+async function uploadFile(id, input){
+  const f = input.files[0]; if(!f) return;
+  const b64 = await new Promise((ok, ng) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = ng; r.readAsDataURL(f); });
+  const r = await api('import', {method:'POST', body:{store_id:id, filename:f.name, content_base64:b64}});
+  toast(`取り込み: ${r.rows}行 / 新規${r.inserted} 更新${r.updated} 変更なし${r.unchanged} ジャグラー以外${r.skipped_non_juggler}` + (r.messages.length ? '<br><span class="warn">'+r.messages.slice(0,5).map(esc).join('<br>')+'</span>' : ''), 8000);
+  input.value = '';
+}
+async function addEvent(id){
+  await api('events', {method:'POST', body:{store_id:id, date: $('#evd'+id).value, label: $('#evl'+id).value, source: $('#evs'+id).value}});
+  toast('特定日を登録しました');
+}
+async function exportPwa(id){
+  const doc = await api('export/pwa?store_id='+id);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(doc)], {type:'application/json'}));
+  a.download = `juggler_backup_store${id}.json`; a.click();
+  toast(`${doc.data.length}件を書き出しました。既存アプリの「JSONバックアップから復元」→「キャンセル（マージ）」で取り込めます。`, 8000);
+}
+
+/* ---------------- データ収集 ---------------- */
+async function renderCollect(){
+  await loadCommon();
+  const [runs, errs] = await Promise.all([api('collect/runs?limit=20'), api('collect/logs?level=error&limit=30')]);
+  $('#main').innerHTML = `
+  <div class="card"><h2>収集を実行</h2>
+    <div class="btns" style="margin-top:0"><button class="btn" onclick="guard(collectNow)">今すぐ収集（新しい営業日だけ）</button>
+      <button class="btn sec" onclick="guard(()=>collectMode('missing'))">欠損データを再取得</button></div>
+    <label>過去データの再取得（期間指定）</label>
+    <select id="cStore"><option value="">全店舗（自動取得ON）</option>${storeOptions('')}</select>
+    <div class="row" style="margin-top:6px"><input type="date" id="cStart"><input type="date" id="cEnd"></div>
+    <div class="btns"><button class="btn sec" onclick="guard(()=>collectMode('range'))">この期間を再取得</button></div>
+    <div class="faint" style="margin-top:6px">同じ台・同じ日のデータは重複登録されません（値が変わっていた場合だけ更新）。自動収集の時刻・待ち時間は「設定」タブで変更できます。</div>
+  </div>
+  <div class="card"><h2>取得履歴</h2><div class="tblwrap"><table class="tbl">
+    <tr><th>開始</th><th>種別</th><th>結果</th><th>成功日</th><th>失敗日</th><th>新規</th><th>更新</th><th>変更なし</th></tr>
+    ${runs.map(r => `<tr><td>${esc(r.started_at.replace('T',' ').slice(5,16))}</td><td>${esc(r.trigger)}/${esc(r.mode)}</td>
+      <td><span class="pill ${r.status==='ok'?'on':r.status==='partial'?'warn':'err'}">${esc(r.status)}</span></td>
+      <td>${r.dates_ok}</td><td>${r.dates_failed}</td><td>${r.inserted}</td><td>${r.updated}</td><td>${r.unchanged}</td></tr>`).join('') || '<tr><td colspan="8" class="faint">履歴なし</td></tr>'}
+  </table></div></div>
+  <div class="card"><h2>エラー履歴</h2><div class="list">
+    ${errs.map(e => `<div><div class="faint">${esc(e.created_at.replace('T',' '))} ${esc(e.store_name||'')} ${esc(e.business_date||'')}</div><div class="err" style="font-size:12.5px">${esc(e.message)}</div></div>`).join('') || '<div class="empty">エラーはありません</div>'}
+  </div></div>
+  <div class="card"><h2>欠損データ確認</h2>
+    <select id="mStore" onchange="guard(showMissing)">${storeOptions('')}</select><div id="missing" style="margin-top:8px"></div></div>`;
+  if(STORES.length) showMissing();
+}
+async function collectMode(mode){
+  const body = {mode};
+  if(mode === 'range'){
+    body.start = $('#cStart').value; body.end = $('#cEnd').value;
+    if(!body.start || !body.end){ toast('期間を指定してください'); return; }
+    if($('#cStore').value) body.store_ids = [Number($('#cStore').value)];
+  }
+  toast('収集中…', 60000);
+  const r = await api('collect', {method:'POST', body});
+  toast(`完了（${esc(r.status)}）: 成功日${r.dates_ok} 失敗日${r.dates_failed} 新規${r.inserted} 更新${r.updated}`);
+  renderCollect();
+}
+async function showMissing(){
+  const sid = $('#mStore').value; if(!sid) return;
+  const rows = await api('collect/status?store_id='+sid);
+  const label = {failed:'失敗', not_published:'未公開', empty:'0件'};
+  $('#missing').innerHTML = rows.length ? `<div class="tblwrap"><table class="tbl"><tr><th>営業日</th><th>状態</th><th>試行</th><th>最終試行</th><th>内容</th></tr>
+    ${rows.map(r => `<tr><td>${esc(r.business_date)}</td><td><span class="pill ${r.status==='failed'?'err':'warn'}">${esc(label[r.status]||r.status)}</span></td><td>${r.attempts}</td><td>${esc(r.last_attempt_at.replace('T',' ').slice(5,16))}</td><td style="text-align:left;white-space:normal" class="faint">${esc(r.last_error||'')}</td></tr>`).join('')}</table></div>`
+    : '<div class="empty">欠損・失敗はありません</div>';
+}
+
+/* ---------------- 設定推測 ---------------- */
+let RANK_STATE = {store:null, date:null, model:'', metric:'p_high'};
+function openRank(store, date){ RANK_STATE.store = store; RANK_STATE.date = date; go('rank'); }
+async function renderRank(){
+  await loadCommon();
+  if(!STORES.length){ $('#main').innerHTML = '<div class="empty">店舗を登録してください</div>'; return; }
+  if(!RANK_STATE.store) RANK_STATE.store = STORES[0].id;
+  const dates = await api(`stores/${RANK_STATE.store}/dates`);
+  if(!RANK_STATE.date || !dates.includes(RANK_STATE.date)) RANK_STATE.date = dates[0] || null;
+  $('#main').innerHTML = `
+  <div class="card"><h2>高設定候補ランキング</h2>
+    <div class="row"><div><label>店舗</label><select id="rStore">${storeOptions(RANK_STATE.store)}</select></div>
+      <div><label>営業日</label><select id="rDate">${dates.map(d => `<option ${d===RANK_STATE.date?'selected':''}>${d}</option>`).join('') || '<option value="">データなし</option>'}</select></div></div>
+    <div class="row"><div><label>機種</label><select id="rModel"><option value="">全機種（全台分析）</option>${MODELS.map(m => `<option value="${esc(m.id)}" ${m.id===RANK_STATE.model?'selected':''}>${esc(m.name)}</option>`).join('')}</select></div>
+      <div><label>並び順</label><select id="rMetric">
+        <option value="p_high" ${RANK_STATE.metric==='p_high'?'selected':''}>設定4以上の確率</option>
+        <option value="p_top" ${RANK_STATE.metric==='p_top'?'selected':''}>設定5・6の確率</option>
+        <option value="expected" ${RANK_STATE.metric==='expected'?'selected':''}>期待設定</option></select></div></div>
+    <div class="faint" style="margin-top:8px">差枚順ではなく、BIG・REG・総回転数から求めた設定1〜6の事後確率（ベイズ推定）で並べています。差枚は補助情報です。</div>
+  </div><div id="rankBody"></div>`;
+  ['rStore','rDate','rModel','rMetric'].forEach(id => $('#'+id).onchange = () => {
+    RANK_STATE = {store:Number($('#rStore').value), date: id==='rStore' ? null : $('#rDate').value, model:$('#rModel').value, metric:$('#rMetric').value};
+    guard(id==='rStore' ? renderRank : loadRank);
+  });
+  if(RANK_STATE.date) await loadRank();
+}
+function unitCard(x, showRank){
+  const probs = [1,2,3,4,5,6].map(s => x.probs[s]);
+  const mx = Math.max(...probs);
+  const ev = x.evidence;
+  return `<div class="unit">
+    <div class="top">${showRank ? `<span class="rank">${x.rank}</span>` : ''}<span class="no">${x.unit_no}番</span>
+      <span class="model">${esc(x.model_name)}${x.model_match==='partial' ? ' <span class="pill warn">機種名は部分一致</span>' : ''}</span>
+      <span class="ph">${pct(x.p_high)}<span class="faint" style="font-weight:400"> 設定4以上</span></span></div>
+    <div class="nums"><span>G数 <b>${num(x.games)}</b></span><span>BB <b>${x.big}</b> ${rate(x.big_rate)}</span><span>RB <b>${x.reg}</b> ${rate(x.reg_rate)}</span><span>合成 ${rate(x.combined_rate)}</span><span>差枚 ${sgn(x.diff)}</span></div>
+    <div class="nums"><span>最有力 <b>設定${x.best}</b>（${pct(x.best_p)}）</span><span>期待設定 <b>${x.expected.toFixed(2)}</b></span><span>信頼度 <b>${esc(x.reliability)}</b></span></div>
+    <div class="bars">${probs.map((p,i) => `<div class="${i>=3?'hi':''}" style="height:${mx>0?Math.max(2, p/mx*100):2}%" title="設定${i+1}: ${pct(p)}"></div>`).join('')}</div>
+    <div class="barlabels">${probs.map((p,i) => `<span>設${i+1}<br>${(p*100).toFixed(1)}</span>`).join('')}</div>
+    <details><summary>判定根拠・使用データ</summary>
+      <div class="muted" style="margin-top:6px">${ev.notes.map(esc).join('<br>')}<br>事前確率: ${esc(ev.prior_note||'')}（${Object.values(ev.prior).map(v => (v*100).toFixed(1)).join(' / ')}%）<br>
+      データ: ${esc(x.source||'')} ${x.source_url ? esc(x.source_url) : ''} 取得 ${esc((x.fetched_at||'').replace('T',' '))}・スペック ${esc(ev.spec_version)}${ev.spec_verified ? '' : '（未検証）'}</div>
+      <div class="tblwrap"><table class="tbl" style="margin-top:6px"><tr><th>設定</th><th>BIG理論</th><th>REG理論</th><th>BB期待回数</th><th>RB期待回数</th><th>REGのずれ(σ)</th>${ev.per_setting[0].expected_diff!==undefined?'<th>期待差枚</th>':''}<th>事後確率</th></tr>
+      ${ev.per_setting.map(r => `<tr><td>設定${r.setting}</td><td>1/${r.big_denom}</td><td>1/${r.reg_denom}</td><td>${r.expected_big}</td><td>${r.expected_reg}</td><td>${r.z_reg>0?'+':''}${r.z_reg}</td>${r.expected_diff!==undefined?`<td>${sgn(r.expected_diff)}</td>`:''}<td>${pct(r.posterior)}</td></tr>`).join('')}
+      <tr><td>実測</td><td colspan="2">${rate(ev.observed.big_rate)} / ${rate(ev.observed.reg_rate)}</td><td>${x.big}</td><td>${x.reg}</td><td></td>${ev.per_setting[0].expected_diff!==undefined?`<td>${sgn(x.diff)}</td>`:''}<td></td></tr></table></div>
+    </details></div>`;
+}
+async function loadRank(){
+  const q = new URLSearchParams({store_id: RANK_STATE.store, date: RANK_STATE.date, metric: RANK_STATE.metric});
+  if(RANK_STATE.model) q.set('model_id', RANK_STATE.model);
+  const r = await api('ranking?' + q);
+  $('#rankBody').innerHTML = `
+    <div class="card"><h2>${esc(r.store_name)} ${esc(r.business_date)}・${esc(r.metric_label)}順（${r.ranked.length}台）</h2>
+      ${r.ranked.map(x => unitCard(x, true)).join('') || '<div class="empty">判定に十分なG数の台がありません</div>'}</div>
+    <div class="card"><h2>データ不足（${r.min_games.toLocaleString()}G未満・${r.insufficient.length}台）</h2>
+      <div class="faint" style="margin-bottom:8px">回転数が少なく、推測の不確実性が大きい台です。順位付けから外しています。</div>
+      ${r.insufficient.map(x => unitCard(x, false)).join('') || '<div class="empty">なし</div>'}</div>
+    ${r.not_estimable.length ? `<div class="card"><h2>推測できない台（${r.not_estimable.length}台）</h2><div class="tblwrap"><table class="tbl"><tr><th>台番</th><th>機種名（取得元）</th><th>G数</th><th>BB</th><th>RB</th><th>理由</th></tr>
+      ${r.not_estimable.map(x => `<tr><td>${x.unit_no}</td><td style="text-align:left">${esc(x.model_name_raw||'')}</td><td>${num(x.games)}</td><td>${num(x.big)}</td><td>${num(x.reg)}</td><td style="text-align:left">${esc(x.reason)}</td></tr>`).join('')}</table></div></div>` : ''}`;
+}
+
+/* ---------------- 過去データ分析 ---------------- */
+let AN_STATE = {store:null, kind:'overview', start:'', end:'', model:''};
+const KINDS = {overview:'機種別（ジャグラーシリーズ成績）', unit:'台番号別', weekday:'曜日別', day:'日付（何日）別', tail:'日付末尾別', event:'特定日 / 通常日', date:'営業日別'};
+async function renderAnalysis(){
+  await loadCommon();
+  if(!STORES.length){ $('#main').innerHTML = '<div class="empty">店舗を登録してください</div>'; return; }
+  if(!AN_STATE.store) AN_STATE.store = STORES[0].id;
+  $('#main').innerHTML = `
+  <div class="card"><h2>過去データ分析</h2>
+    <div class="row"><div><label>店舗</label><select id="aStore">${storeOptions(AN_STATE.store)}</select></div>
+      <div><label>分析の切り口</label><select id="aKind">${Object.entries(KINDS).map(([k,v]) => `<option value="${k}" ${k===AN_STATE.kind?'selected':''}>${v}</option>`).join('')}</select></div></div>
+    <div class="row"><div><label>開始日</label><input type="date" id="aStart" value="${AN_STATE.start}"></div><div><label>終了日</label><input type="date" id="aEnd" value="${AN_STATE.end}"></div></div>
+    <label>機種</label><select id="aModel"><option value="">ジャグラー全機種</option>${MODELS.map(m => `<option value="${esc(m.id)}" ${m.id===AN_STATE.model?'selected':''}>${esc(m.name)}</option>`).join('')}</select>
+  </div><div id="anBody"></div>`;
+  ['aStore','aKind','aStart','aEnd','aModel'].forEach(id => $('#'+id).onchange = () => {
+    AN_STATE = {store:Number($('#aStore').value), kind:$('#aKind').value, start:$('#aStart').value, end:$('#aEnd').value, model:$('#aModel').value};
+    guard(loadAnalysis);
+  });
+  await loadAnalysis();
+}
+async function loadAnalysis(){
+  const q = new URLSearchParams({store_id: AN_STATE.store, kind: AN_STATE.kind});
+  if(AN_STATE.start) q.set('start', AN_STATE.start); if(AN_STATE.end) q.set('end', AN_STATE.end); if(AN_STATE.model) q.set('model_id', AN_STATE.model);
+  const r = await api('analysis?' + q);
+  const t = r.total;
+  const row = (g, label) => `<tr><td>${esc(label)}${g.model_name ? `<div class="faint">${esc(g.model_name)}</div>` : ''}</td><td>${g.n}</td><td>${g.days}</td>
+    <td>${sgn(g.avg_diff)}</td><td>${g.plus_rate==null?'-':pct(g.plus_rate)}</td><td>${g.good_count}</td><td>${num(g.avg_games)}</td>
+    <td>${rate(g.reg_rate)}</td><td>${rate(g.combined_rate)}</td>
+    <td><b>${g.estimate ? pct(g.estimate.high_share) : '<span class="faint">不足</span>'}</b></td><td>${g.estimate ? g.estimate.high_units_est + '/' + g.estimate.n_used : '-'}</td></tr>`;
+  $('#anBody').innerHTML = `<div class="card"><h2>${esc(KINDS[r.kind])}・対象期間 ${esc(r.period.start||'-')}〜${esc(r.period.end||'-')}</h2>
+    <div class="muted">サンプル数: ${t.n}件（台×日）・${t.days}日・${t.units}台 ／ 差枚あり ${t.diff_n}件</div>
+    <div class="tblwrap"><table class="tbl" style="margin-top:8px"><tr><th>区分</th><th>n</th><th>日数</th><th>平均差枚</th><th>プラス率</th><th>+1000以上</th><th>平均G数</th><th>REG</th><th>合成</th><th>高設定割合(推定)</th><th>高設定台数(推定)</th></tr>
+    ${row(t, '全体')}${r.groups.map(g => row(g, g.label)).join('')}</table></div>
+    <div class="faint" style="margin-top:8px">${r.notes.map(esc).join('<br>')}</div>
+    ${r.events && r.events.length ? `<div class="faint" style="margin-top:6px">登録済み特定日: ${r.events.map(e => esc(e.date+' '+e.labels.join('・'))).join(' / ')}</div>` : ''}
+  </div>`;
+}
+
+/* ---------------- 設定 ---------------- */
+async function renderSettings(){
+  const [s, models] = await Promise.all([api('settings'), api('models')]);
+  const p = s['estimate.prior'];
+  $('#main').innerHTML = `
+  <div class="card"><h2>自動収集</h2>
+    <label><input type="checkbox" id="schEn" ${s['schedule.enabled']?'checked':''}> 毎日自動で収集する（サーバーが起動している間）</label>
+    <div class="row"><div><label>実行時刻</label><input type="time" id="schTime" value="${esc(s['schedule.time'])}"></div>
+      <div><label>1回で取りに行く最大日数</label><input type="number" id="maxDates" min="1" max="31" value="${s['collect.max_dates_per_run']}"></div></div>
+    <div class="row"><div><label>リクエスト間隔（秒・5以上）</label><input type="number" id="intv" min="5" value="${s['collect.request_interval_sec']}"></div>
+      <div><label>失敗時の再試行回数</label><input type="number" id="retry" min="0" max="5" value="${s['collect.max_retries']}"></div></div>
+  </div>
+  <div class="card"><h2>設定推測</h2>
+    <label>判定に必要な最低G数（未満は「データ不足」枠）</label><input type="number" id="minG" min="0" step="500" value="${s['estimate.min_games']}">
+    <label>事前確率の決め方</label><select id="pMode"><option value="manual" ${s['estimate.prior_mode']==='manual'?'selected':''}>手入力（下の値）</option>
+      <option value="store_em" ${s['estimate.prior_mode']==='store_em'?'selected':''}>店舗の過去180日から自動推定（混合EM）</option></select>
+    <label>事前確率（設定1〜6・比率）</label>
+    <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:4px">${[1,2,3,4,5,6].map(i => `<input type="number" step="0.01" min="0" id="pr${i}" value="${p[i]}">`).join('')}</div>
+  </div>
+  <div class="card"><h2>みんレポからの自動取得</h2>
+    <div class="muted warn">利用規約・robots.txt・自動取得の可否が確認できるまで、みんレポへのアクセスは行いません。運営者の許可を得た場合など、利用条件を確認できたときだけ有効にしてください。CAPTCHA・アクセス制限を検知した場合は、回避せずに収集を停止します。</div>
+    <label><input type="checkbox" id="mrOk" ${s['minrepo.permission_confirmed']?'checked':''}> 利用条件を確認し、自動取得が認められていることを確認した</label>
+    <label>確認の記録（誰が・いつ・何で確認したか）</label><textarea id="mrNote" rows="2">${esc(s['minrepo.permission_note'])}</textarea>
+    <label>User-Agent（連絡先を含めた識別可能な名前）</label><input id="mrUa" value="${esc(s['minrepo.user_agent'])}">
+  </div>
+  <div class="btns"><button class="btn" onclick="guard(saveSettingsForm)">設定を保存</button><button class="btn sec" onclick="guard(doBackup)">DBをバックアップ</button></div>
+  <div class="card" style="margin-top:12px"><h2>機種マスタ（${models.length}機種）</h2><div class="list">
+    ${models.map(m => `<div><b>${esc(m.name)}</b> <span class="pill ${m.verified?'on':'warn'}">${m.verified?'公式確認済':'未検証'}</span> <span class="faint">v${m.version}</span>
+      <div class="faint">${esc(m.source||'')}${m.verified_at?'・確認日 '+esc(m.verified_at):''}</div>
+      <details><summary>スペック</summary><div class="tblwrap"><table class="tbl"><tr><th>設定</th><th>BIG</th><th>REG</th><th>合成</th><th>機械割</th></tr>
+      ${Object.entries(m.spec).map(([k,v]) => `<tr><td>設定${k}</td><td>1/${v.big}</td><td>1/${v.reg}</td><td>1/${v.combined}</td><td>${v.payout==null?'-':v.payout+'%'}</td></tr>`).join('')}</table></div>
+      <div class="faint">別名: ${esc(m.aliases.join(' / '))}</div></details></div>`).join('')}
+  </div></div>`;
+}
+async function saveSettingsForm(){
+  const prior = {}; [1,2,3,4,5,6].forEach(i => prior[i] = Number($('#pr'+i).value) || 0);
+  await api('settings', {method:'POST', body:{
+    'schedule.enabled': $('#schEn').checked, 'schedule.time': $('#schTime').value,
+    'collect.max_dates_per_run': Number($('#maxDates').value), 'collect.request_interval_sec': Number($('#intv').value),
+    'collect.max_retries': Number($('#retry').value), 'estimate.min_games': Number($('#minG').value),
+    'estimate.prior_mode': $('#pMode').value, 'estimate.prior': prior,
+    'minrepo.permission_confirmed': $('#mrOk').checked, 'minrepo.permission_note': $('#mrNote').value, 'minrepo.user_agent': $('#mrUa').value}});
+  toast('保存しました');
+}
+async function doBackup(){ const r = await api('backup', {method:'POST'}); toast('バックアップしました: ' + esc(r.file)); }
+
+/* ---------------- ルーティング ---------------- */
+const VIEWS = {dash:renderDash, stores:renderStores, collect:renderCollect, rank:renderRank, analysis:renderAnalysis, settings:renderSettings};
+let TAB = lsGet('jb_tab') || 'dash';
+function go(tab){ TAB = VIEWS[tab] ? tab : 'dash'; lsSet('jb_tab', TAB); document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === TAB)); render(); }
+function render(){ $('#main').innerHTML = '<div class="empty">読み込み中…</div>'; guard(VIEWS[TAB]); }
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.tab));
+go(TAB);
+</script>
+</body>
+</html>

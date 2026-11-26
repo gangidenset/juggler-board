@@ -15,8 +15,15 @@
 | `android-app/` | Androidアプリ化の設定（Capacitor）とアイコン |
 | `.github/workflows/pages.yml` | push時にGitHub Pagesへ公開 |
 | `.github/workflows/android.yml` | push時にAPKを作成し、Releasesに置く |
+| `backend/` | 店舗データの自動収集・蓄積・設定推測・分析を行うサーバーとスマホ用管理画面（任意。[説明](backend/README.md)） |
+| `.github/workflows/backend-tests.yml` | backend のテスト |
 
 ## 更新手順
 1. `01_公開用_スマホ/index.html` を更新
 2. `01_公開用_スマホ/sw.js` の `CACHE_VERSION` を上げる（PWAの古いキャッシュを入れ替えるため）
 3. commit → push すると、Web版とAndroid版が自動で更新される
+
+## 自動収集・分析サーバー（backend/）
+店舗を登録しておくと、毎日自動で台データを蓄積し、設定推測と高設定候補ランキングまで更新するサーバーです。
+PC・NAS・VPS など常時動かせる場所で `python -m jugglerboard serve` を実行し、スマホのブラウザから操作します。
+このアプリ（`01_公開用_スマホ/`）は変更しておらず、これまでどおり単体で使えます。詳しくは [backend/README.md](backend/README.md)。
