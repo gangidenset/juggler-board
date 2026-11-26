@@ -33,9 +33,9 @@ def test_unknown_juggler_and_non_juggler():
     assert not m.is_juggler and m.model is None
 
 
-def test_master_spec_is_unchanged_from_pwa_and_flagged_unverified():
+def test_master_spec_is_unchanged_from_pwa_and_marked_manual():
     reg = default_registry()
     my = reg.get("my_juggler")
     assert my.spec[6] == {"big": 229.1, "reg": 229.1, "payout": 109.4}
-    assert all(not m.verified for m in reg.models.values())
+    assert all("手入力" in m.source for m in reg.models.values())
     assert round(my.combined(1), 1) == round(1 / (1 / 273.1 + 1 / 409.6), 1)

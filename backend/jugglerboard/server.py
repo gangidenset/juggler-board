@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, urlsplit
 from . import analysis, db
 from .collector import run_collection
 from .export import to_pwa_backup
-from .models import MachineModel
+from .models import model_from_input
 from .providers.base import PermanentFetchError
 from .providers.files import read_workbook
 from .ranking import RANK_METRICS, ranking
@@ -90,14 +90,40 @@ def route(app, method: str, path: str, q: dict, body: dict | None):
         if method == "GET":
             return [m.to_dict() for m in reg.models.values()]
         if method == "POST":
-            m = MachineModel.from_dict(body or {})
-            if not m.has_valid_spec():
-                raise ApiError(400, "設定1〜6のBIG・REG確率（分母）をすべて入力してください")
-            m.verified = bool((body or {}).get("verified")) and bool((body or {}).get("source_url"))
+            b = body or {}
+            try:
+                m = model_from_input(b, reg.get(b.get("id")))
+            except ValueError as e:
+                raise ApiError(400, str(e))
             db.upsert_model(c, m, origin="user")
             c.commit()
             reg.add(m)
             return m.to_dict()
+    if parts == ["models", "import_pwa"] and method == "POST":
+        # 既存アプリの「JSONで完全バックアップ出力」のファイル（またはその machines 配列）から機種設定を取り込む
+        b = body or {}
+        machines = b.get("machines") if isinstance(b, dict) else None
+        if not isinstance(machines, list) or not machines:
+            raise ApiError(400, "既存アプリのバックアップJSON（machines を含むもの）を選んでください")
+        out = {"added": [], "updated": [], "unchanged": [], "errors": []}
+        for x in machines:
+            try:
+                existing = reg.get(x.get("id"))
+                if existing is None:  # ID が違っても機種名（別名含む）が完全一致すれば同じ機種とみなす
+                    mm = reg.match(x.get("name"))
+                    existing = mm.model if mm.method == "exact" else None
+                m = model_from_input({**x, "id": existing.id if existing else x.get("id"),
+                                      "source": "手入力（既存アプリから取り込み）"}, existing)
+            except ValueError as e:
+                out["errors"].append(f"{x.get('name')}: {e}")
+                continue
+            key = "added" if existing is None else ("updated" if m.version != existing.version else "unchanged")
+            if key != "unchanged":
+                db.upsert_model(c, m, origin="user")
+                reg.add(m)
+            out[key].append(m.name)
+        c.commit()
+        return out
     if parts == ["stores"]:
         if method == "GET":
             out = list_stores(c)

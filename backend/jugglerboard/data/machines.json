@@ -1,5 +1,5 @@
 {
- "_about": "ジャグラー機種マスタ。新機種はこのファイルに1件追加するだけで、コード変更なしで認識・推測対象になる。spec の big/reg は確率の分母（1/x の x）、payout は機械割(%)・未確認なら null。合成確率は big/reg から自動計算する。未確認の数値は登録しないこと。",
+ "_about": "ジャグラー機種マスタ（初期値）。数値は利用者の手入力値を正とする（既存アプリの機種管理の値をそのまま移行）。管理画面の「機種スペック」で修正・追加でき、修正した値はDBに保存されこのファイルより優先される。spec の big/reg は確率の分母（1/x の x）、payout は機械割(%)・不明なら null。合成確率は big/reg から自動計算する。",
  "juggler_keywords": [
   "ジャグラー",
   "ジャグ",
@@ -52,12 +52,12 @@
     }
    },
    "other_factors": {},
-   "source": "既存アプリ index.html の DEFAULT_MACHINES から移行（数値は無変更）",
+   "source": "手入力（既存アプリの値）",
    "source_url": null,
    "verified": false,
    "verified_at": null,
-   "version": 1,
-   "note": "メーカー公式資料での再確認待ち。確認後に verified=true・source_url・verified_at を記入し version を上げてください。"
+   "version": 2,
+   "note": null
   },
   {
    "id": "my_juggler",
@@ -105,12 +105,12 @@
     }
    },
    "other_factors": {},
-   "source": "既存アプリ index.html の DEFAULT_MACHINES から移行（数値は無変更）",
+   "source": "手入力（既存アプリの値）",
    "source_url": null,
    "verified": false,
    "verified_at": null,
-   "version": 1,
-   "note": "メーカー公式資料での再確認待ち。確認後に verified=true・source_url・verified_at を記入し version を上げてください。"
+   "version": 2,
+   "note": null
   },
   {
    "id": "aim_juggler",
@@ -159,12 +159,12 @@
     }
    },
    "other_factors": {},
-   "source": "既存アプリ index.html の DEFAULT_MACHINES から移行（数値は無変更）",
+   "source": "手入力（既存アプリの値）",
    "source_url": null,
    "verified": false,
    "verified_at": null,
-   "version": 1,
-   "note": "メーカー公式資料での再確認待ち。確認後に verified=true・source_url・verified_at を記入し version を上げてください。"
+   "version": 2,
+   "note": null
   },
   {
    "id": "gogo_juggler",
@@ -212,12 +212,12 @@
     }
    },
    "other_factors": {},
-   "source": "既存アプリ index.html の DEFAULT_MACHINES から移行（数値は無変更）",
+   "source": "手入力（既存アプリの値）",
    "source_url": null,
    "verified": false,
    "verified_at": null,
-   "version": 1,
-   "note": "メーカー公式資料での再確認待ち。確認後に verified=true・source_url・verified_at を記入し version を上げてください。"
+   "version": 2,
+   "note": null
   },
   {
    "id": "ultra_miracle_juggler",
@@ -264,12 +264,12 @@
     }
    },
    "other_factors": {},
-   "source": "既存アプリ index.html の DEFAULT_MACHINES から移行（数値は無変更）",
+   "source": "手入力（既存アプリの値）",
    "source_url": null,
    "verified": false,
    "verified_at": null,
-   "version": 1,
-   "note": "メーカー公式資料での再確認待ち。確認後に verified=true・source_url・verified_at を記入し version を上げてください。"
+   "version": 2,
+   "note": null
   },
   {
    "id": "juggler_girls",
@@ -316,12 +316,12 @@
     }
    },
    "other_factors": {},
-   "source": "既存アプリ index.html の DEFAULT_MACHINES から移行（数値は無変更）",
+   "source": "手入力（既存アプリの値）",
    "source_url": null,
    "verified": false,
    "verified_at": null,
-   "version": 1,
-   "note": "メーカー公式資料での再確認待ち。確認後に verified=true・source_url・verified_at を記入し version を上げてください。"
+   "version": 2,
+   "note": null
   },
   {
    "id": "funky_juggler",
@@ -368,12 +368,12 @@
     }
    },
    "other_factors": {},
-   "source": "既存アプリ index.html の DEFAULT_MACHINES から移行（数値は無変更）",
+   "source": "手入力（既存アプリの値）",
    "source_url": null,
    "verified": false,
    "verified_at": null,
-   "version": 1,
-   "note": "メーカー公式資料での再確認待ち。確認後に verified=true・source_url・verified_at を記入し version を上げてください。"
+   "version": 2,
+   "note": null
   },
   {
    "id": "happy_juggler",
@@ -420,12 +420,12 @@
     }
    },
    "other_factors": {},
-   "source": "既存アプリ index.html の DEFAULT_MACHINES から移行（数値は無変更）",
+   "source": "手入力（既存アプリの値）",
    "source_url": null,
    "verified": false,
    "verified_at": null,
-   "version": 1,
-   "note": "メーカー公式資料での再確認待ち。確認後に verified=true・source_url・verified_at を記入し version を上げてください。"
+   "version": 2,
+   "note": null
   }
  ]
 }

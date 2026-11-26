@@ -55,6 +55,9 @@ input[type=checkbox]{width:auto;display:inline-block}
 .tbl th{color:var(--dim);font-weight:500;font-size:11.5px}
 .tbl th:first-child,.tbl td:first-child{text-align:left}
 .tbl td:first-child{white-space:normal;min-width:7em;max-width:11em}
+.tbl.spec td,.tbl.spec th{padding:4px 3px}
+.tbl.spec td:first-child{min-width:0}
+.tbl.spec input{width:100%;min-width:3.6em;padding:6px 4px;font-size:15px}
 .unit{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--panel-2)}
 .unit .top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .unit .rank{font-weight:800;font-size:17px;width:28px}
@@ -317,7 +320,7 @@ function unitCard(x, showRank){
     <div class="barlabels">${probs.map((p,i) => `<span>設${i+1}<br>${(p*100).toFixed(1)}</span>`).join('')}</div>
     <details><summary>判定根拠・使用データ</summary>
       <div class="muted" style="margin-top:6px">${ev.notes.map(esc).join('<br>')}<br>事前確率: ${esc(ev.prior_note||'')}（${Object.values(ev.prior).map(v => (v*100).toFixed(1)).join(' / ')}%）<br>
-      データ: ${esc(x.source||'')} ${x.source_url ? esc(x.source_url) : ''} 取得 ${esc((x.fetched_at||'').replace('T',' '))}・スペック ${esc(ev.spec_version)}${ev.spec_verified ? '' : '（未検証）'}</div>
+      データ: ${esc(x.source||'')} ${x.source_url ? esc(x.source_url) : ''} 取得 ${esc((x.fetched_at||'').replace('T',' '))}・スペック ${esc(ev.spec_version)}（${esc(ev.spec_source||'手入力')}）</div>
       <div class="tblwrap"><table class="tbl" style="margin-top:6px"><tr><th>設定</th><th>BIG理論</th><th>REG理論</th><th>BB期待回数</th><th>RB期待回数</th><th>REGのずれ(σ)</th>${ev.per_setting[0].expected_diff!==undefined?'<th>期待差枚</th>':''}<th>事後確率</th></tr>
       ${ev.per_setting.map(r => `<tr><td>設定${r.setting}</td><td>1/${r.big_denom}</td><td>1/${r.reg_denom}</td><td>${r.expected_big}</td><td>${r.expected_reg}</td><td>${r.z_reg>0?'+':''}${r.z_reg}</td>${r.expected_diff!==undefined?`<td>${sgn(r.expected_diff)}</td>`:''}<td>${pct(r.posterior)}</td></tr>`).join('')}
       <tr><td>実測</td><td colspan="2">${rate(ev.observed.big_rate)} / ${rate(ev.observed.reg_rate)}</td><td>${x.big}</td><td>${x.reg}</td><td></td>${ev.per_setting[0].expected_diff!==undefined?`<td>${sgn(x.diff)}</td>`:''}<td></td></tr></table></div>
@@ -401,13 +404,45 @@ async function renderSettings(){
     <label>User-Agent（連絡先を含めた識別可能な名前）</label><input id="mrUa" value="${esc(s['minrepo.user_agent'])}">
   </div>
   <div class="btns"><button class="btn" onclick="guard(saveSettingsForm)">設定を保存</button><button class="btn sec" onclick="guard(doBackup)">DBをバックアップ</button></div>
-  <div class="card" style="margin-top:12px"><h2>機種マスタ（${models.length}機種）</h2><div class="list">
-    ${models.map(m => `<div><b>${esc(m.name)}</b> <span class="pill ${m.verified?'on':'warn'}">${m.verified?'公式確認済':'未検証'}</span> <span class="faint">v${m.version}</span>
-      <div class="faint">${esc(m.source||'')}${m.verified_at?'・確認日 '+esc(m.verified_at):''}</div>
-      <details><summary>スペック</summary><div class="tblwrap"><table class="tbl"><tr><th>設定</th><th>BIG</th><th>REG</th><th>合成</th><th>機械割</th></tr>
-      ${Object.entries(m.spec).map(([k,v]) => `<tr><td>設定${k}</td><td>1/${v.big}</td><td>1/${v.reg}</td><td>1/${v.combined}</td><td>${v.payout==null?'-':v.payout+'%'}</td></tr>`).join('')}</table></div>
-      <div class="faint">別名: ${esc(m.aliases.join(' / '))}</div></details></div>`).join('')}
+  <div class="card" style="margin-top:12px"><h2>機種スペック（${models.length}機種・手入力）</h2>
+    <div class="muted">確率は「1/x」の x（分母）を入力します。ここで直した値で設定推測が計算し直されます。合成確率は自動計算です。</div>
+    <label>既存アプリの設定を取り込む（既存アプリの「JSONで完全バックアップ出力」のファイル）</label>
+    <input type="file" accept=".json" onchange="guard(()=>importPwaMachines(this))">
+    <div class="list" style="margin-top:8px">${models.map(m => modelEditor(m)).join('')}</div>
+    <details style="margin-top:10px"><summary style="font-size:13px;color:var(--text)">＋ 新しい機種を追加</summary>${modelEditor(null)}</details>
+  </div>
   </div></div>`;
+}
+function modelEditor(m){
+  const k = m ? m.id : '__new';
+  const sp = s => (m && m.spec[s]) || {big:'', reg:'', payout:null};
+  return `<div>${m ? `<details><summary style="font-size:13px;color:var(--text)"><b>${esc(m.name)}</b> <span class="faint">v${m.version}・${esc(m.source||'')}</span></summary>` : ''}
+    <div class="row"><div><label>機種名</label><input id="mn_${esc(k)}" value="${esc(m ? m.name : '')}" placeholder="例: マイジャグラーV"></div>
+      <div><label>別名（カンマ区切り）</label><input id="ma_${esc(k)}" value="${esc(m ? m.aliases.join(',') : '')}" placeholder="例: マイジャグ,マイジャグV"></div></div>
+    <div class="tblwrap"><table class="tbl spec" style="margin-top:6px"><tr><th>設定</th><th>BIG 1/</th><th>REG 1/</th><th>機械割%</th><th>合成</th></tr>
+    ${[1,2,3,4,5,6].map(s => `<tr><td>${s}</td>
+      <td><input type="number" step="0.1" inputmode="decimal" id="mb_${esc(k)}_${s}" value="${sp(s).big}"></td>
+      <td><input type="number" step="0.1" inputmode="decimal" id="mr_${esc(k)}_${s}" value="${sp(s).reg}"></td>
+      <td><input type="number" step="0.01" inputmode="decimal" id="mp_${esc(k)}_${s}" value="${sp(s).payout ?? ''}"></td>
+      <td class="faint">${m && sp(s).combined ? '1/'+sp(s).combined : ''}</td></tr>`).join('')}</table></div>
+    <div class="btns"><button class="btn small" onclick="guard(()=>saveModel('${esc(k)}'))">${m ? 'この機種を保存' : '追加'}</button></div>
+    ${m ? '</details>' : ''}</div>`;
+}
+async function saveModel(k){
+  const v = id => document.getElementById(id).value;
+  const spec = {};
+  [1,2,3,4,5,6].forEach(s => spec[s] = {big: v(`mb_${k}_${s}`), reg: v(`mr_${k}_${s}`), payout: v(`mp_${k}_${s}`) || null});
+  const body = {name: v(`mn_${k}`), aliases: v(`ma_${k}`), spec};
+  if(k !== '__new') body.id = k;
+  const m = await api('models', {method:'POST', body});
+  toast(`${esc(m.name)} を保存しました（v${m.version}）`); renderSettings();
+}
+async function importPwaMachines(input){
+  const f = input.files[0]; if(!f) return;
+  let doc; try{ doc = JSON.parse(await f.text()); }catch(e){ throw new Error('JSONを読めませんでした'); }
+  const r = await api('models/import_pwa', {method:'POST', body:{machines: doc.machines}});
+  toast(`機種設定を取り込みました: 追加${r.added.length} 更新${r.updated.length} 変更なし${r.unchanged.length}` + (r.errors.length ? '<br><span class="err">'+r.errors.map(esc).join('<br>')+'</span>' : ''), 8000);
+  input.value = ''; renderSettings();
 }
 async function saveSettingsForm(){
   const prior = {}; [1,2,3,4,5,6].forEach(i => prior[i] = Number($('#pr'+i).value) || 0);

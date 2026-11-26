@@ -118,7 +118,7 @@ class ModelRegistry:
             keys |= {normalize_model_name(a) for a in m.aliases}
             for k in keys:
                 if k:
-                    self._exact.setdefault(k, m)
+                    self._exact[k] = m  # 後から追加・修正された機種（利用者の手入力）を優先
                     if len(k) >= 4:  # 「アイム」程度の短い別名は部分一致に使わない（誤判定防止）
                         self._partial.append((k, m))
         # 長い別名から順に部分一致させる（より具体的な機種名を優先）
@@ -163,3 +163,52 @@ def load_master_file(path: Path = DATA_FILE) -> tuple[list[MachineModel], list[s
 def default_registry() -> ModelRegistry:
     models, kws = load_master_file()
     return ModelRegistry(models, kws)
+
+
+# ---------------------------------------------------------------- 手入力・取り込み
+def _num(v, name, lo, hi, allow_none=False):
+    if v in (None, "") and allow_none:
+        return None
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} を数値で入力してください")
+    if not (lo <= x <= hi):
+        raise ValueError(f"{name} は {lo}〜{hi} の範囲で入力してください（入力値: {v}）")
+    return x
+
+
+def model_from_input(d: dict, existing: "MachineModel | None" = None) -> "MachineModel":
+    """画面・既存アプリから入力された機種を検証して MachineModel にする。
+
+    確率は「1/x の x（分母）」で受け取る。機械割は空欄可。
+    既存の機種を直した場合は version を1つ上げる（推測結果を新しいスペックで作り直すため）。
+    """
+    name = str(d.get("name") or "").strip()
+    if not name:
+        raise ValueError("機種名を入力してください")
+    spec_in = d.get("spec") or d.get("table") or {}
+    spec = {}
+    for s in SETTINGS:
+        row = spec_in.get(s) or spec_in.get(str(s)) or {}
+        spec[s] = {"big": _num(row.get("big"), f"設定{s}のBIG確率", 50, 2000),
+                   "reg": _num(row.get("reg"), f"設定{s}のREG確率", 50, 3000),
+                   "payout": _num(row.get("payout"), f"設定{s}の機械割", 50, 150, allow_none=True)}
+    aliases = d.get("aliases") or []
+    if isinstance(aliases, str):
+        aliases = [a.strip() for a in aliases.split(",")]
+    aliases = [str(a).strip() for a in aliases if str(a).strip()]
+    mid = str(d.get("id") or "").strip() or (existing.id if existing else None)
+    if not mid:
+        import time
+        mid = f"user_{int(time.time() * 1000)}"
+    m = MachineModel(
+        id=mid, name=name, spec=spec, aliases=aliases,
+        maker=d.get("maker") or (existing.maker if existing else "北電子"),
+        type=d.get("type") or (existing.type if existing else "Aタイプ（ノーマル）"),
+        series="juggler", other_factors=(existing.other_factors if existing else {}),
+        source=d.get("source") or "手入力", source_url=None, verified=False, verified_at=None,
+        version=(existing.version if existing else 0) + 1, note=None)
+    if existing and existing.spec == m.spec and existing.name == m.name and existing.aliases == m.aliases:
+        m.version = existing.version  # 何も変わっていなければ版を上げない
+    return m

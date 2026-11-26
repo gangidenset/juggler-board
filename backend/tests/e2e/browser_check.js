@@ -39,6 +39,16 @@ const ok = (name, cond, extra='') => { results.push({name, ok: !!cond, extra}); 
   await page.locator('.unit').first().screenshot({ path: `${outDir}/admin_rank_evidence.png` });
   const firstTxt = await page.locator('.unit').first().innerText();
   ok('設定推測: 設定1〜6の確率と根拠が表示される', /設1/.test(firstTxt) && /設6/.test(firstTxt) && /事前確率/.test(firstTxt));
+  // 機種スペックの手入力（設定6のREGを書き換えて保存 → 版が上がる）
+  await page.click('nav button[data-tab="settings"]');
+  await page.waitForSelector('#mr_my_juggler_6', {state: 'attached'});
+  await page.locator('summary:has-text("マイジャグラー")').first().click();
+  await page.fill('#mr_my_juggler_6', '228.5');
+  await page.click('button:has-text("この機種を保存")>> visible=true');
+  await page.waitForSelector('#toast:has-text("保存しました")');
+  const v = await page.evaluate(async () => (await (await fetch('/api/models')).json()).find(m => m.id === 'my_juggler'));
+  ok('機種スペック: 画面から手入力で保存できる', v.spec['6'].reg === 228.5 && v.version >= 3, `REG6=1/${v.spec['6'].reg} v${v.version}`);
+  await page.screenshot({ path: `${outDir}/admin_model_edit.png` });
   ok('管理画面 JSエラーなし', errors.length === 0, errors.join(' | '));
   await ctx.close();
 

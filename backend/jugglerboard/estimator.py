@@ -162,8 +162,6 @@ def estimate(model: MachineModel, games: int | None, big: int | None, reg: int |
         "（正なら高設定寄り。ジャグラーは REG の設定差が大きい）")
     if diff is not None and any(model.spec[s].get("payout") is not None for s in SETTINGS):
         notes.append("差枚は補助情報です（推測の計算には使っていません）。設定ごとの期待差枚と比べて大きく外れていないかの確認用。")
-    if not model.verified:
-        notes.append("この機種のスペック値は公式資料での再確認待ちです（機種マスタ参照）。")
 
     return Estimate(
         model_id=model.id, games=games, big=big, reg=reg, probs=probs, best=best, best_p=probs[best],
@@ -172,7 +170,7 @@ def estimate(model: MachineModel, games: int | None, big: int | None, reg: int |
         reliability=reliability_label(games, p_high, min_games),
         insufficient=insufficient,
         evidence={"observed": observed, "per_setting": per_setting, "prior": {str(k): v for k, v in pri.items()},
-                  "spec_version": model.spec_version, "spec_verified": model.verified,
+                  "spec_version": model.spec_version, "spec_source": model.source,
                   "likelihood": "Poisson(BIG)×Poisson(REG)", "notes": notes},
     )
 
