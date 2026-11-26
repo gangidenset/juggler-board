@@ -1,0 +1,431 @@
+{
+ "_about": "ジャグラー機種マスタ（初期値）。数値は利用者の手入力値を正とする（既存アプリの機種管理の値をそのまま移行）。管理画面の「機種スペック」で修正・追加でき、修正した値はDBに保存されこのファイルより優先される。spec の big/reg は確率の分母（1/x の x）、payout は機械割(%)・不明なら null。合成確率は big/reg から自動計算する。",
+ "juggler_keywords": [
+  "ジャグラー",
+  "ジャグ",
+  "juggler"
+ ],
+ "models": [
+  {
+   "id": "mister_juggler",
+   "name": "ミスタージャグラー",
+   "maker": "北電子",
+   "type": "Aタイプ（ノーマル）",
+   "series": "juggler",
+   "aliases": [
+    "ミスタージャグラー",
+    "ミスジャグ",
+    "mister_juggler",
+    "misterjuggler",
+    "mrjuggler"
+   ],
+   "spec": {
+    "1": {
+     "big": 268.6,
+     "reg": 374.5,
+     "payout": 97.0
+    },
+    "2": {
+     "big": 267.5,
+     "reg": 354.2,
+     "payout": 98.5
+    },
+    "3": {
+     "big": 260.1,
+     "reg": 331.0,
+     "payout": 99.9
+    },
+    "4": {
+     "big": 249.2,
+     "reg": 291.3,
+     "payout": 102.0
+    },
+    "5": {
+     "big": 240.9,
+     "reg": 257.0,
+     "payout": 104.4
+    },
+    "6": {
+     "big": 237.4,
+     "reg": 237.4,
+     "payout": 106.8
+    }
+   },
+   "other_factors": {},
+   "source": "手入力（既存アプリの値）",
+   "source_url": null,
+   "verified": false,
+   "verified_at": null,
+   "version": 2,
+   "note": null
+  },
+  {
+   "id": "my_juggler",
+   "name": "マイジャグラー",
+   "maker": "北電子",
+   "type": "Aタイプ（ノーマル）",
+   "series": "juggler",
+   "aliases": [
+    "マイジャグ",
+    "マイジャグラー",
+    "myjuggler",
+    "my_juggler",
+    "マイジャグラーv"
+   ],
+   "spec": {
+    "1": {
+     "big": 273.1,
+     "reg": 409.6,
+     "payout": 97.0
+    },
+    "2": {
+     "big": 270.8,
+     "reg": 385.5,
+     "payout": 98.0
+    },
+    "3": {
+     "big": 266.4,
+     "reg": 336.1,
+     "payout": 99.9
+    },
+    "4": {
+     "big": 254.0,
+     "reg": 290.0,
+     "payout": 102.8
+    },
+    "5": {
+     "big": 240.1,
+     "reg": 268.6,
+     "payout": 105.3
+    },
+    "6": {
+     "big": 229.1,
+     "reg": 229.1,
+     "payout": 109.4
+    }
+   },
+   "other_factors": {},
+   "source": "手入力（既存アプリの値）",
+   "source_url": null,
+   "verified": false,
+   "verified_at": null,
+   "version": 2,
+   "note": null
+  },
+  {
+   "id": "aim_juggler",
+   "name": "アイムジャグラー",
+   "maker": "北電子",
+   "type": "Aタイプ（ノーマル）",
+   "series": "juggler",
+   "aliases": [
+    "アイムジャグラー",
+    "ネオアイム",
+    "アイム",
+    "aimjuggler",
+    "aim_juggler",
+    "アイムジャグラーEX"
+   ],
+   "spec": {
+    "1": {
+     "big": 273.1,
+     "reg": 439.8,
+     "payout": 97.63
+    },
+    "2": {
+     "big": 269.7,
+     "reg": 399.6,
+     "payout": 98.5
+    },
+    "3": {
+     "big": 269.7,
+     "reg": 331.0,
+     "payout": 100.62
+    },
+    "4": {
+     "big": 259.0,
+     "reg": 315.1,
+     "payout": 102.8
+    },
+    "5": {
+     "big": 259.0,
+     "reg": 255.0,
+     "payout": 104.93
+    },
+    "6": {
+     "big": 255.0,
+     "reg": 255.0,
+     "payout": 107.39
+    }
+   },
+   "other_factors": {},
+   "source": "手入力（既存アプリの値）",
+   "source_url": null,
+   "verified": false,
+   "verified_at": null,
+   "version": 2,
+   "note": null
+  },
+  {
+   "id": "gogo_juggler",
+   "name": "ゴーゴージャグラー",
+   "maker": "北電子",
+   "type": "Aタイプ（ノーマル）",
+   "series": "juggler",
+   "aliases": [
+    "ゴーゴージャグラー",
+    "ゴーゴー",
+    "ゴージャグ",
+    "gogojuggler",
+    "gogo_juggler"
+   ],
+   "spec": {
+    "1": {
+     "big": 259.0,
+     "reg": 354.2,
+     "payout": 99.08
+    },
+    "2": {
+     "big": 258.0,
+     "reg": 332.7,
+     "payout": 100.05
+    },
+    "3": {
+     "big": 257.0,
+     "reg": 306.2,
+     "payout": 101.29
+    },
+    "4": {
+     "big": 254.0,
+     "reg": 268.6,
+     "payout": 103.51
+    },
+    "5": {
+     "big": 247.3,
+     "reg": 247.3,
+     "payout": 105.76
+    },
+    "6": {
+     "big": 234.9,
+     "reg": 234.9,
+     "payout": 108.51
+    }
+   },
+   "other_factors": {},
+   "source": "手入力（既存アプリの値）",
+   "source_url": null,
+   "verified": false,
+   "verified_at": null,
+   "version": 2,
+   "note": null
+  },
+  {
+   "id": "ultra_miracle_juggler",
+   "name": "ウルトラミラクルジャグラー",
+   "maker": "北電子",
+   "type": "Aタイプ（ノーマル）",
+   "series": "juggler",
+   "aliases": [
+    "ウルトラミラクルジャグラー",
+    "ウルミラ",
+    "ultramiraclejuggler",
+    "ultra_miracle_juggler"
+   ],
+   "spec": {
+    "1": {
+     "big": 267.5,
+     "reg": 425.6,
+     "payout": null
+    },
+    "2": {
+     "big": 261.1,
+     "reg": 402.1,
+     "payout": null
+    },
+    "3": {
+     "big": 256.0,
+     "reg": 350.5,
+     "payout": null
+    },
+    "4": {
+     "big": 242.7,
+     "reg": 322.8,
+     "payout": null
+    },
+    "5": {
+     "big": 233.2,
+     "reg": 297.9,
+     "payout": null
+    },
+    "6": {
+     "big": 216.3,
+     "reg": 277.7,
+     "payout": null
+    }
+   },
+   "other_factors": {},
+   "source": "手入力（既存アプリの値）",
+   "source_url": null,
+   "verified": false,
+   "verified_at": null,
+   "version": 2,
+   "note": null
+  },
+  {
+   "id": "juggler_girls",
+   "name": "ジャグラーガールズ",
+   "maker": "北電子",
+   "type": "Aタイプ（ノーマル）",
+   "series": "juggler",
+   "aliases": [
+    "ジャグラーガールズ",
+    "ガールズ",
+    "jugglergirls",
+    "juggler_girls"
+   ],
+   "spec": {
+    "1": {
+     "big": 273.1,
+     "reg": 381.0,
+     "payout": 98.78
+    },
+    "2": {
+     "big": 270.8,
+     "reg": 350.5,
+     "payout": 99.71
+    },
+    "3": {
+     "big": 260.1,
+     "reg": 316.6,
+     "payout": 101.77
+    },
+    "4": {
+     "big": 250.1,
+     "reg": 281.3,
+     "payout": 104.1
+    },
+    "5": {
+     "big": 243.6,
+     "reg": 270.8,
+     "payout": 106.0
+    },
+    "6": {
+     "big": 226.0,
+     "reg": 252.1,
+     "payout": 109.52
+    }
+   },
+   "other_factors": {},
+   "source": "手入力（既存アプリの値）",
+   "source_url": null,
+   "verified": false,
+   "verified_at": null,
+   "version": 2,
+   "note": null
+  },
+  {
+   "id": "funky_juggler",
+   "name": "ファンキージャグラー",
+   "maker": "北電子",
+   "type": "Aタイプ（ノーマル）",
+   "series": "juggler",
+   "aliases": [
+    "ファンキージャグラー",
+    "ファンキー",
+    "funkyjuggler",
+    "funky_juggler"
+   ],
+   "spec": {
+    "1": {
+     "big": 266.4,
+     "reg": 439.8,
+     "payout": 97.0
+    },
+    "2": {
+     "big": 259.0,
+     "reg": 407.1,
+     "payout": 98.5
+    },
+    "3": {
+     "big": 256.0,
+     "reg": 366.1,
+     "payout": 99.8
+    },
+    "4": {
+     "big": 249.2,
+     "reg": 322.8,
+     "payout": 102.0
+    },
+    "5": {
+     "big": 240.1,
+     "reg": 299.3,
+     "payout": 104.3
+    },
+    "6": {
+     "big": 219.9,
+     "reg": 262.1,
+     "payout": 109.0
+    }
+   },
+   "other_factors": {},
+   "source": "手入力（既存アプリの値）",
+   "source_url": null,
+   "verified": false,
+   "verified_at": null,
+   "version": 2,
+   "note": null
+  },
+  {
+   "id": "happy_juggler",
+   "name": "ハッピージャグラー",
+   "maker": "北電子",
+   "type": "Aタイプ（ノーマル）",
+   "series": "juggler",
+   "aliases": [
+    "ハッピージャグラー",
+    "ハッピー",
+    "happyjuggler",
+    "happy_juggler"
+   ],
+   "spec": {
+    "1": {
+     "big": 273.1,
+     "reg": 397.2,
+     "payout": 98.78
+    },
+    "2": {
+     "big": 270.8,
+     "reg": 362.1,
+     "payout": 100.03
+    },
+    "3": {
+     "big": 263.2,
+     "reg": 332.7,
+     "payout": 101.89
+    },
+    "4": {
+     "big": 254.0,
+     "reg": 300.6,
+     "payout": 105.08
+    },
+    "5": {
+     "big": 239.2,
+     "reg": 273.1,
+     "payout": 108.33
+    },
+    "6": {
+     "big": 226.0,
+     "reg": 256.0,
+     "payout": 111.22
+    }
+   },
+   "other_factors": {},
+   "source": "手入力（既存アプリの値）",
+   "source_url": null,
+   "verified": false,
+   "verified_at": null,
+   "version": 2,
+   "note": null
+  }
+ ]
+}

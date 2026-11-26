@@ -1,0 +1,34 @@
+# backend/（自動収集・設定推測バックエンド）のテスト。公開用アプリ・APKのビルドには影響しない。
+name: Backend tests
+
+on:
+  push:
+    paths:
+      - 'backend/**'
+      - '01_公開用_スマホ/index.html'
+      - '.github/workflows/backend-tests.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - '01_公開用_スマホ/index.html'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: pip install pytest openpyxl
+      - name: Unit / integration tests（既存アプリとの計算一致テストを含む）
+        working-directory: backend
+        run: python -m pytest -q

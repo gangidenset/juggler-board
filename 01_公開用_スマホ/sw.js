@@ -49,6 +49,8 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   const sameOrigin = url.origin === self.location.origin;
   if(!sameOrigin && req.url !== XLSX_SRC) return;
+  // admin/（自動収集の管理画面・ブラウザ版）はこのアプリとは別物なので触らない（保存版の index.html を上書きしないため）
+  if(sameOrigin && url.pathname.indexOf('/admin/') !== -1) return;
 
   // ページ本体：ネット優先（電波が弱いときは3秒で保存版に切り替え）
   if(req.mode === 'navigate'){

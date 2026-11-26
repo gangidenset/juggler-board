@@ -1,0 +1,67 @@
+# みんレポの営業日ページを1ページだけ取得し、読み取り結果を確認する（スマホの GitHub アプリ／ブラウザから手動実行）。
+# 結果は実行結果ページの「Summary」に表で出る。ページ本文と読み取り結果は成果物（3日で削除）に保存する。
+# 注意: リポジトリが公開の場合、Summary と成果物は他の人も見られる。
+name: みんレポ取得テスト
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'みんレポの営業日ページのURL（1ページだけ取得します）'
+        required: true
+        type: string
+      date:
+        description: 'そのページの営業日（例: 2026-11-25）'
+        required: true
+        type: string
+      confirmed:
+        description: 'みんレポの利用条件を確認し、取得が認められていることを確認した'
+        required: true
+        type: boolean
+        default: false
+      user_agent:
+        description: 'User-Agent（任意。連絡先を入れる場合はここに）'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: minrepo-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 利用条件の確認
+        if: ${{ !inputs.confirmed }}
+        run: |
+          echo "### 中止: 利用条件の確認にチェックが入っていません" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 1ページだけ取得して読み取る
+        working-directory: backend
+        env:
+          URL: ${{ inputs.url }}
+          BDATE: ${{ inputs.date }}
+          UA: ${{ inputs.user_agent }}
+        run: |
+          set +e
+          python -m jugglerboard minrepo-check "$URL" --date "$BDATE" --out out --user-agent "$UA"
+          rc=$?
+          cat out/summary.md >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: minrepo-check-${{ inputs.date }}
+          path: backend/out/
+          retention-days: 3
+          if-no-files-found: ignore
