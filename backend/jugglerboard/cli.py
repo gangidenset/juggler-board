@@ -10,6 +10,7 @@
   python -m jugglerboard export-pwa STORE_ID OUT.json 既存アプリ用 JSON バックアップ形式で書き出し
   python -m jugglerboard backtest [--model ID]        疑似データでの推測性能確認
   python -m jugglerboard backup                       DB のバックアップ
+  python -m jugglerboard minrepo-check URL --date D   みんレポの1ページだけ取得して読み取り結果を確認
 
 データの保存場所は --data-dir または環境変数 JB_DATA_DIR（既定: ./jb_data）。
 """
@@ -67,7 +68,19 @@ def main(argv=None) -> int:
     sp.add_argument("--trials", type=int, default=2000)
     sp.add_argument("--store", type=int)
     sub.add_parser("backup")
+    sp = sub.add_parser("minrepo-check", help="みんレポの営業日ページを1ページだけ取得して読み取り結果を確認")
+    sp.add_argument("url")
+    sp.add_argument("--date", required=True)
+    sp.add_argument("--out", default="minrepo_check")
+    sp.add_argument("--user-agent", default="")
     a = ap.parse_args(argv)
+
+    if a.cmd == "minrepo-check":  # DB を使わない
+        from .minrepo_check import DEFAULT_UA, minrepo_check
+        date.fromisoformat(a.date)
+        res = minrepo_check(a.url, a.date, a.out, a.user_agent or DEFAULT_UA)
+        print(Path(a.out, "summary.md").read_text(encoding="utf-8"))
+        return 0 if res["ok"] else 1
 
     app = App.open(a.data_dir, a.fixture_dir)
     c, reg = app.conn, app.registry

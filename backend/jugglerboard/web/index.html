@@ -89,6 +89,7 @@ details summary{cursor:pointer;color:var(--dim);font-size:12px;margin-top:6px}
     <button data-tab="settings">設定</button>
   </nav>
 </header>
+<div id="localStatus" class="muted" style="display:none;padding:10px 16px;background:var(--panel-2);border-bottom:1px solid var(--line)"></div>
 <main id="main"></main>
 <div class="toast" id="toast"></div>
 
@@ -103,7 +104,9 @@ const rate = v => v == null ? '<span class="faint">-</span>' : '1/' + v;
 function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
 function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
 
+const LOCAL = !!window.JB_LOCAL_MODE;  // ブラウザ版（お試し版）かどうか
 async function api(path, opt={}){
+  if(LOCAL) return window.jbLocalApi(opt.method || 'GET', path, opt.body);
   const headers = {'Content-Type':'application/json'};
   const tok = lsGet('jb_token'); if(tok) headers['X-Admin-Token'] = tok;
   const res = await fetch('/api/' + path, {method: opt.method || 'GET', headers, body: opt.body ? JSON.stringify(opt.body) : undefined});
@@ -129,7 +132,7 @@ const PROVIDERS = {fixture:'テストデータ', minrepo:'みんレポ（許可�
 async function renderDash(){
   const d = await api('dashboard');
   const lr = d.last_run;
-  $('#main').innerHTML = `
+  $('#main').innerHTML = (LOCAL ? localCard(d) : '') + `
   <div class="card"><h2>概要</h2><div class="stats">
     <div class="stat"><div class="k">最終データ取得</div><div class="v" style="font-size:14px">${esc(d.last_fetch_at ? d.last_fetch_at.replace('T',' ') : '未取得')}</div></div>
     <div class="stat"><div class="k">登録店舗</div><div class="v">${d.stores}<small> 自動ON ${d.stores_enabled}</small></div></div>
@@ -142,8 +145,8 @@ async function renderDash(){
   ${lr ? `<div class="muted" style="margin-top:10px">前回の実行: ${esc(lr.started_at.replace('T',' '))}（${esc(lr.trigger)}/${esc(lr.mode)}）
      <span class="pill ${lr.status==='ok'?'on':lr.status==='partial'?'warn':'err'}">${esc(lr.status)}</span>
      新規${lr.inserted} 更新${lr.updated} 失敗日${lr.dates_failed}</div>` : ''}
-  ${d.minrepo_permission_confirmed ? '' : `<div class="muted warn" style="margin-top:8px">みんレポからの自動取得は、利用条件の確認が済むまで停止しています（設定タブ参照）。</div>`}
-  <div class="btns"><button class="btn" onclick="guard(collectNow)">今すぐ収集</button></div>
+  ${LOCAL ? '' : (d.minrepo_permission_confirmed ? '' : `<div class="muted warn" style="margin-top:8px">みんレポからの自動取得は、利用条件の確認が済むまで停止しています（設定タブ参照）。</div>`)}
+  ${LOCAL ? '' : '<div class="btns"><button class="btn" onclick="guard(collectNow)">今すぐ収集</button></div>'}
   </div>
   <div class="card"><h2>最新の設定推測（各店舗の最新営業日・上位3台）</h2>
   ${d.latest.length ? d.latest.map(s => `
@@ -153,6 +156,20 @@ async function renderDash(){
       ${s.top.map(x => `<tr><td>${x.rank}</td><td>${x.unit_no}</td><td style="text-align:left">${esc(x.model_name)}</td><td>${num(x.games)}</td><td>${x.big}/${x.reg}</td><td><b>${pct(x.p_high)}</b></td><td>${esc(x.reliability)}</td></tr>`).join('') || '<tr><td colspan="7" class="faint">十分なG数の台がありません</td></tr>'}
       </table></div></div>`).join('') : '<div class="empty">まだデータがありません。店舗を登録して収集してください。</div>'}
   </div>`;
+}
+function localCard(d){
+  return `<div class="card" style="border-color:var(--gold)"><h2 style="color:var(--gold)">ブラウザ版（スマホだけで動作確認）</h2>
+    <div class="muted">サーバーの代わりに、このスマホのブラウザの中で同じプログラムを動かしています。データはこのスマホの中だけに保存され、外部には送られません。
+    ブラウザの制限で、みんレポからの取得と毎日の自動収集はできません（みんレポは GitHub Actions の「みんレポ取得テスト」で確認できます）。</div>
+    <div class="btns">${d.stores ? '' : '<button class="btn" onclick="guard(loadDemo)">デモデータで試す（60日分・疑似データ）</button>'}
+      <button class="btn sec small" onclick="guard(window.jbLocalReset)">お試しデータを全部消す</button></div></div>`;
+}
+async function loadDemo(){
+  toast('デモデータを読み込んでいます…（30秒ほどかかります）', 120000);
+  const st = await api('stores', {method:'POST', body:{name:'デモ店舗（疑似データ）', provider:'fixture', source_url:'fixture://demo_store'}});
+  const r = await api('collect', {method:'POST', body:{mode:'range', start:'2026-09-01', end:'2026-10-30', store_ids:[st.id]}});
+  toast(`デモデータを読み込みました: ${r.inserted.toLocaleString()}件（${r.dates_ok}日分）`);
+  render();
 }
 async function collectNow(){
   toast('収集中…', 60000);
@@ -168,7 +185,7 @@ async function renderStores(){
   $('#main').innerHTML = `
   <div class="card"><h2>店舗を登録</h2>
     <label>店舗名</label><input id="sName" placeholder="例: ○○ホール 駅前店">
-    <label>取得方法</label><select id="sProv">${Object.entries(PROVIDERS).map(([k,v]) => `<option value="${k}" ${k==='inbox'?'selected':''}>${esc(v)}</option>`).join('')}</select>
+    <label>取得方法</label><select id="sProv">${Object.entries(PROVIDERS).filter(([k]) => !LOCAL || k === 'manual').map(([k,v]) => `<option value="${k}" ${k===(LOCAL?'manual':'inbox')?'selected':''}>${esc(v)}</option>`).join('')}</select>
     <label>店舗URL（取得元の店舗ページ）</label><input id="sUrl" placeholder="https://...">
     <label>営業日ページURLのひな形（みんレポのみ・任意）</label><input id="sTpl" placeholder="{date} または {yyyymmdd} を含むURL">
     <div class="faint">取得方法「Excel/CSVフォルダ取り込み」は、サーバーの inbox/&lt;店舗ID&gt;/ に置いたファイルを自動収集時に取り込みます（Excelを手作業で整形する必要はありません。既存アプリと同じ列名に対応）。</div>
@@ -383,6 +400,7 @@ async function renderSettings(){
   const [s, models] = await Promise.all([api('settings'), api('models')]);
   const p = s['estimate.prior'];
   $('#main').innerHTML = `
+  ${LOCAL ? '<div class="card"><div class="muted warn">ブラウザ版では、毎日の自動収集とみんレポからの取得は動きません（設定の保存・機種スペックの編集は試せます）。</div></div>' : ''}
   <div class="card"><h2>自動収集</h2>
     <label><input type="checkbox" id="schEn" ${s['schedule.enabled']?'checked':''}> 毎日自動で収集する（サーバーが起動している間）</label>
     <div class="row"><div><label>実行時刻</label><input type="time" id="schTime" value="${esc(s['schedule.time'])}"></div>

@@ -1,4 +1,5 @@
-# 01_公開用_スマホ の中身を GitHub Pages で公開する（PWA版）
+# 01_公開用_スマホ の中身を GitHub Pages で公開する（PWA版）。
+# あわせて admin/ に「自動収集・分析の管理画面（ブラウザ版）」を置く（スマホだけで動作確認するためのお試し版）。
 name: Deploy PWA to GitHub Pages
 
 on:
@@ -6,6 +7,7 @@ on:
     branches: [main]
     paths:
       - '01_公開用_スマホ/**'
+      - 'backend/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -26,9 +28,17 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build site
+        run: |
+          mkdir -p _site
+          cp -r 01_公開用_スマホ/. _site/
+          python backend/tools/build_web_demo.py _site/admin
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: 01_公開用_スマホ
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4

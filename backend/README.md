@@ -13,6 +13,30 @@
 
 ---
 
+## 0. スマホだけで動作確認する（PC不要）
+
+| やりたいこと | 方法 |
+|---|---|
+| 画面・設定推測・分析・Excel取り込み・機種スペック編集を試す | **ブラウザ版**: `https://gangidenset.github.io/juggler-board/admin/` をスマホで開く |
+| みんレポから1日分を取得して読み取り結果を確認する | **GitHub Actions「みんレポ取得テスト」**を手動実行 |
+
+### ブラウザ版
+- サーバー版と同じ Python のプログラムを、スマホのブラウザの中で動かします（Pyodide）。初回は 10〜20MB を読み込みます（Wi-Fi 推奨）。
+- データはそのスマホのブラウザの中（IndexedDB）だけに保存され、外部には送られません。「お試しデータを全部消す」で消去できます。
+- 「デモデータで試す」で 60日分の疑似データ（実在店舗ではない）を読み込み、全画面を確認できます。自分の Excel/CSV も「店舗」タブから取り込めます。
+- ブラウザの制限で、**みんレポからの取得と毎日の自動収集はできません**（そのため本番運用はサーバー版）。
+- 公開されるのは `main` に反映されたあとです（GitHub Pages のワークフローが既存アプリと一緒に `admin/` を公開します）。
+
+### みんレポ取得テスト（GitHub Actions）
+1. GitHub アプリまたはブラウザでリポジトリを開き、Actions →「みんレポ取得テスト」→「Run workflow」
+2. 営業日ページの URL、その営業日、「利用条件を確認した」のチェックを入れて実行
+3. 終わったら実行結果の「Summary」に、読み取った台の表（台番・機種・G数・BB・RB・差枚・設定4以上の確率）が出るので、みんレポの表示と照合
+4. 読み取れなかったときは、成果物（Artifacts）の `page.html` を共有してもらえれば読み取り部分を調整できます
+
+- 取得するのは指定した1ページと robots.txt だけです。403/429・CAPTCHA を検知したら回避せずに終了します。
+- リポジトリが公開の場合、Summary と成果物（3日で自動削除）は他の人も見られます。
+- 実行できるのは、このワークフローが `main` に反映されたあとです（GitHub の仕様）。
+
 ## 1. 起動
 
 ```bash
@@ -136,8 +160,9 @@ Windows はタスクスケジューラで `python -m jugglerboard collect` を�
 
 ```bash
 cd backend
-python -m pytest -q                          # 48件（既存アプリとの計算一致テストは node が必要）
-NODE_PATH=$(npm root -g) tests/e2e/run_browser_check.sh /tmp/shots   # 実ブラウザ確認（Playwright）
+python -m pytest -q                          # 52件（既存アプリとの計算一致テストは node が必要）
+NODE_PATH=$(npm root -g) tests/e2e/run_browser_check.sh /tmp/shots   # 実ブラウザ確認（サーバー版＋既存PWA）
+# ブラウザ版: python tools/build_web_demo.py <site>/admin で作り、tests/e2e/browser_demo_check.js で確認
 ```
 
 ## 9. バックアップ

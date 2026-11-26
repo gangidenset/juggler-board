@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import shutil
 import sqlite3
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -190,7 +191,7 @@ def connect(path: str | Path) -> sqlite3.Connection:
     conn = sqlite3.connect(path, check_same_thread=False, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    if path != ":memory:":
+    if path != ":memory:" and sys.platform != "emscripten":  # ブラウザ版（Pyodide）では WAL を使わない
         conn.execute("PRAGMA journal_mode = WAL")
     return conn
 
