@@ -114,6 +114,9 @@
   .pos{color:var(--green);} .neg{color:var(--red);}
 
   .empty{color:var(--text-faint);font-size:12.5px;text-align:center;padding:30px 0;}
+  .hot-day{display:inline-block;color:#1a1a1a;background:var(--gold);border-radius:5px;padding:1px 8px;font-size:11.5px;font-weight:700;}
+  .notice{color:var(--gold);font-size:12.5px;line-height:1.6;border:1px solid rgba(212,175,55,.4);
+    border-radius:8px;padding:8px 12px;margin-bottom:10px;}
   .foot-note{color:var(--text-faint);font-size:11px;margin-top:20px;line-height:1.6;}
   .date-nav{display:flex;gap:6px;margin-top:6px;}
   .date-nav button.btn.small{flex:1;padding:8px 6px;font-size:12px;}
@@ -301,7 +304,7 @@
           </div>
         </div>
         <div class="foot-note" style="margin:-6px 0 10px;">
-          最低G数を入力すると、通算G数がそれ未満の台・データ不足の行を除外して表示します（判定の分母が薄いものを隠して見やすくするための機能で、実際のデータは削除されません）。
+          最低G数を入力すると、通算G数がそれ未満の台・データ不足の行を除外して表示します（判定の分母が薄いものを隠して見やすくするための機能で、実際のデータは削除されません）。「前日の差枚が低い候補」には適用しません。
         </div>
 
         <div id="tabVerify"><div class="empty">データを登録すると、ここで日付を指定して候補選定ロジックを検証できます。</div></div>
@@ -311,7 +314,7 @@
         <h2><span class="n">▶</span> 期間まとめて成績検証（ウォークフォワード）</h2>
         <div style="color:var(--text-dim);font-size:11.5px;margin-bottom:8px;line-height:1.6;">
           期間内の実績データがある日ごとに、「その日より前のデータだけ」で候補を選び、当日の実績と答え合わせした結果を集計します。
-          配合比・順位指標・末尾実績の半減期・最低G数は、いまの設定を使います。
+          配合比・順位指標・末尾実績の半減期・最低G数は、いまの設定を使います（どれも「前日差枚が低い 上位3台」には影響しません）。
         </div>
         <div class="controls-row">
           <div class="field"><label>開始日</label><input type="date" id="wfStart"></div>
@@ -362,7 +365,7 @@
 
       <div class="foot-note">
         推定ロジック: 各機種の公表設定差（BIG確率・REG確率）をもとに、観測されたG数・BB・RB回数からポアソン分布による尤度を算出し、設定1〜6の事後確率を推定しています。実戦データはブレが大きいため、あくまで参考値としてご利用ください。<br>
-        「日付指定検証」は、任意の日付を指定して候補選定ロジックを確認できる画面です。指定日の前日までの直近7日間データと、指定日と同じ日付末尾の過去実績（指定日自身は除く）、末尾トレンド、曜日トレンドから「高設定期待候補」上位3台を算出し、「差枚数が低い候補」は1〜4週間の期間を切り替えて確認できます。実際にその日のデータが登録されていれば「実績」として各候補に表示します。過去の日付を指定すれば、候補選定ロジックが実際にどれだけ当たっていたかを振り返って検証できます。
+        「日付指定検証」は、任意の日付を指定して候補選定ロジックを確認できる画面です。メインの候補は「前日の差枚が低い候補」で、指定日の前日にマイナスだった台を差枚の低い順に上位3台表示します（前日のデータがない日は候補を出しません）。参考として、指定日の前日までの直近7日間データと、指定日と同じ日付末尾の過去実績（指定日自身は除く）、末尾トレンド、曜日トレンドから「高設定期待候補」上位3台を算出し、「差枚数が低い候補」は1〜4週間の期間を切り替えて確認できます。候補は翌日の差枚の傾向をもとにしたもので、実際の設定を示すものではありません。実際にその日のデータが登録されていれば「実績」として各候補に表示します。過去の日付を指定すれば、候補選定ロジックが実際にどれだけ当たっていたかを振り返って検証できます。
       </div>
     </div>
   </div>
@@ -380,7 +383,7 @@
     <label style="margin-top:16px;">事前確率の決め方</label>
     <select id="cfgPriorMode">
       <option value="manual">手入力（下の入力欄の値を使う）</option>
-      <option value="auto">自動（対象日の前日までの直近180日から機種別にEM推定）</option>
+      <option value="auto">自動（対象日の前日までの直近180日から機種別にEM推定・既定）</option>
     </select>
     <div style="color:var(--text-faint);font-size:11px;margin-top:4px;">
       「自動」にすると、日ごとに「その日より前のデータ」から機種別の設定配分を推定して事前確率に使います。
@@ -400,7 +403,7 @@
 
     <label style="margin-top:16px;">設定推測の事前確率（ベース設定配分・任意）</label>
     <div style="color:var(--text-faint);font-size:11px;margin-bottom:6px;">
-      未入力・全て0の場合は「ホール既定値（設定1:65% / 2:15% / 3〜6:各5%）」として扱われます。
+      事前確率の決め方が「手入力」のときに使います。未入力・全て0の場合は「ホール既定値（設定1:65% / 2:15% / 3〜6:各5%）」として扱われます。
       ホールのベース設定の傾向（例: 1・2が多い）が分かっている場合、比率を入力すると
       少ないゲーム数での「上振れによる誤判定」を抑えられます。数値は合計に対する比率として
       自動で正規化されるため、100%ちょうどにする必要はありません。
@@ -544,7 +547,7 @@ const DEFAULT_MACHINES = [
   {
     id: 'aim_juggler',
     name: 'アイムジャグラー',
-    aliases: ['アイムジャグラー','ネオアイム','アイム','aimjuggler','aim_juggler','アイムジャグラーEX'],
+    aliases: ['アイムジャグラー','ネオアイムジャグラー','ネオアイム','アイム','aimjuggler','aim_juggler','アイムジャグラーEX'],
     table: {
       1:{big:273.1, reg:439.8, payout:97.63},
       2:{big:269.7, reg:399.6, payout:98.50},
@@ -640,6 +643,10 @@ const STORAGE_KEY = 'juggler_data_v2';
 const CONFIG_KEY = 'juggler_config_v2';
 const MACHINES_KEY = 'juggler_machines_v2';
 
+/* 後から既定機種に加えた別名。以前のバージョンで保存された機種設定には入っていないので migrateMachines で補う。
+   起動時の loadMachines() から使うので、MACHINES より前に置くこと。 */
+const ADDED_ALIASES = [{id:'aim_juggler', alias:'ネオアイムジャグラー'}];
+
 let CONFIG = loadConfig();
 let MACHINES = loadMachines();
 let DATA = loadData();
@@ -667,14 +674,27 @@ function loadMachines(){
   let list = null;
   if(raw){ try{ const v = JSON.parse(raw); if(Array.isArray(v) && v.length) list = v; }catch(e){} }
   if(!list){ return JSON.parse(JSON.stringify(DEFAULT_MACHINES)); }
-  // 以前のバージョンで保存されたデータに、新しく追加された既定機種をマージする
-  const existingIds = new Set(list.map(m=>m.id));
+  if(migrateMachines(list)){
+    // 保存容量が足りなくても起動は止めない（次回の起動時にもう一度移行する）
+    try{ localStorage.setItem(MACHINES_KEY, JSON.stringify(list)); }catch(e){}
+  }
+  return list;
+}
+/* 以前のバージョンで保存された機種設定（localStorage・JSONバックアップ）を今の形に補う。list を直接書き換え、変更したら true を返す。
+   ・新しく追加された既定機種をマージする
+   ・後から加えた別名は、どの機種にも一致しないときだけ追加する（利用者が別の機種に登録済みなら変更しない） */
+function migrateMachines(list){
   let changed = false;
-  DEFAULT_MACHINES.forEach(dm=>{
+  const existingIds = new Set(list.map(m => m.id));
+  DEFAULT_MACHINES.forEach(dm => {
     if(!existingIds.has(dm.id)){ list.push(JSON.parse(JSON.stringify(dm))); changed = true; }
   });
-  if(changed) localStorage.setItem(MACHINES_KEY, JSON.stringify(list));
-  return list;
+  ADDED_ALIASES.forEach(({id, alias}) => {
+    if(findMachineByName(list, alias)) return;
+    const m = list.find(x => x.id === id);
+    if(m){ m.aliases = [...(m.aliases || []), alias]; changed = true; }
+  });
+  return changed;
 }
 function saveMachinesToStorage(){ localStorage.setItem(MACHINES_KEY, JSON.stringify(MACHINES)); invalidateAnalysisCache(); }
 
@@ -862,14 +882,15 @@ function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","
 function normalizeName(s){
   return String(s).trim().toLowerCase().replace(/[\s　]/g,'');
 }
-function matchMachineBySheet(sheetName){
-  const n = normalizeName(sheetName);
-  for(const m of MACHINES){
+function findMachineByName(list, name){
+  const n = normalizeName(name);
+  for(const m of list){
     if(normalizeName(m.name) === n) return m;
-    if(m.aliases.some(a => normalizeName(a) === n)) return m;
+    if((m.aliases || []).some(a => normalizeName(a) === n)) return m;
   }
   return null;
 }
+function matchMachineBySheet(sheetName){ return findMachineByName(MACHINES, sheetName); }
 
 /* ============ 統計計算 ============ */
 /* 計算結果をキャッシュするだけで、返す値は従来と完全に同一。
@@ -923,6 +944,12 @@ function derive(games, big, reg, diff){
 
 /* ============ 週間集計・日付末尾別集計 共通ヘルパー ============ */
 const WD = ['日','月','火','水','木','金','土'];
+/* 狙い目の日（日付末尾）。画面に表示するだけで、候補の順位の計算には使わない
+   （その日の全台に同じ点が付くだけで、順位は変わらないため）。傾向が変わったらここの数字を変える。 */
+const HOT_DAY_TAILS = [5, 7, 8];
+function hotDayLabel(dateStr){
+  return HOT_DAY_TAILS.includes(dayTail(dateStr)) ? `狙い目の日（${HOT_DAY_TAILS.join('・')}のつく日）` : '';
+}
 function dayTail(dateStr){
   const day = parseInt(dateStr.slice(8,10), 10);
   return day % 10;
@@ -1250,7 +1277,8 @@ function computeTrendAnalysis(refDateStr, filterType){
 const AUTO_PRIOR_DAYS = 180;
 const AUTO_PRIOR_ALPHA = 100;
 var AUTO_PRIOR_CACHE = new Map(); // endStr -> {all, byType, n} | null
-function priorMode(){ return (CONFIG && CONFIG.priorMode === 'auto') ? 'auto' : 'manual'; }
+/* 未設定なら自動（EM）。利用者が「手入力」を保存している場合だけ手入力にする。 */
+function priorMode(){ return (CONFIG && CONFIG.priorMode === 'manual') ? 'manual' : 'auto'; }
 function autoPriorAt(endStr){
   if(AUTO_PRIOR_CACHE.has(endStr)) return AUTO_PRIOR_CACHE.get(endStr);
   const rows = rowsFromDateRange(SORTED_DATES, DATE_ROWS, shiftDateStr(endStr, -(AUTO_PRIOR_DAYS-1)), endStr);
@@ -1854,7 +1882,7 @@ function importJsonBackupFile(file){
       `「キャンセル」→ データのみ、既存データに追加・更新でマージします（機種・ホール設定は変更しません）`
     );
     if(replaceAll){
-      if(obj.machines && obj.machines.length) MACHINES = obj.machines;
+      if(obj.machines && obj.machines.length){ MACHINES = obj.machines; migrateMachines(MACHINES); }
       if(obj.config) CONFIG = { ...CONFIG, ...obj.config, prior: obj.config.prior || {...DEFAULT_PRIOR} };
       DATA = obj.data;
       saveMachinesToStorage(); saveConfig(); saveData();
@@ -1906,6 +1934,45 @@ function computeLowDiffWindow(targetDateStr, windowDays){
   const agg = analyzedAgg(aggregateRows(rows)).filter(g => g.games >= minGames).sort((a,b) => b.est.expected - a.est.expected);
   const lowCandidates = agg.slice().sort((a,b) => a.diff - b.diff).slice(0,3);
   return {windowDays, startStr, endStr, agg, lowCandidates};
+}
+
+/* ============ 前日の差枚が低い候補（メイン候補） ============
+   対象日の「暦の上での前日」にマイナスだった台を、差枚の低い順（同じ差枚なら台番の昇順）に並べる。
+   ・前日のデータがなければ候補は出さない（それより前の日で代用しない）
+   ・画面の「最低G数」は適用しない（複数日の合計を想定した値で、1日分に使うと全台が消えるため）
+   status: 'ok' | 'noData'（前日データなし） | 'noMinus'（マイナスの台なし）
+   partial: 前日の台数が、直近30日の1日あたり最大台数の80%未満（取り込み漏れの可能性） */
+const PREV_DAY_COVERAGE_DAYS = 30;
+const PREV_DAY_COVERAGE_MIN = 0.8;
+function computePrevDayCandidates(targetDateStr){
+  const prevDateStr = shiftDateStr(targetDateStr, -1);
+  const rows = rowsForDateExact(prevDateStr);
+  let maxCount = 0;
+  for(let i=0;i<PREV_DAY_COVERAGE_DAYS;i++){
+    const dayRows = DATE_ROWS.get(shiftDateStr(prevDateStr, -i));
+    if(dayRows) maxCount = Math.max(maxCount, dayRows.length);
+  }
+  const ranked = rows.filter(r => r.diff < 0)
+    .sort((a,b) => a.diff - b.diff || a.machine - b.machine)
+    .map(r => ({
+      key: r.machineType+'_'+r.machine, machineType: r.machineType, machine: r.machine,
+      diff: r.diff, games: r.games, big: r.big, reg: r.reg,
+      est: estimateSetting(r.machineType, r.games, r.big, r.reg)
+    }));
+  return {
+    prevDateStr, count: rows.length, maxCount,
+    status: !rows.length ? 'noData' : (ranked.length ? 'ok' : 'noMinus'),
+    partial: rows.length > 0 && rows.length < maxCount * PREV_DAY_COVERAGE_MIN,
+    ranked, candidates: ranked.slice(0,3)
+  };
+}
+/* 前日候補についての注意書き（画面とAI相談用テキストで共通）。なければ空の配列。 */
+function prevDayNotices(prevDay){
+  if(prevDay.status === 'noData') return [`前日（${prevDay.prevDateStr}）のデータが未登録です。取り込むと候補を表示します`];
+  const out = [];
+  if(prevDay.partial) out.push(`前日データは ${prevDay.count}台／${prevDay.maxCount}台分です`);
+  if(prevDay.status === 'noMinus') out.push('前日マイナスの台がありません');
+  return out;
 }
 
 /* 候補選定の計算結果キャッシュ。
@@ -2072,6 +2139,7 @@ function computeCandidateAnalysisCore(targetDateStr, opts){
   return {
     targetDateStr, targetDateObj, targetTail, targetLabel, targetWd,
     startStr, endStr, weekAgg, tailAgg, scored, highSetting, lowDiffCandidates, lowDiffWindows, actualMap,
+    prevDay: computePrevDayCandidates(targetDateStr),
     trendAll, trendFor, metric, scoreWeights: SW, tailOverlapExcluded, tailHalfLife: tailHalfLife()
   };
 }
@@ -2131,9 +2199,34 @@ function renderCandidateSectionsHtml(analysis){
     return `<button class="tab ${active}" style="margin-right:6px;" onclick="setLowDiffWindow('${w.key}')">${w.label}</button>`;
   }).join('');
 
+  const pd = analysis.prevDay;
+  const prevNoticeHtml = prevDayNotices(pd).map(t => `<div class="notice">${esc(t)}</div>`).join('');
+  const prevCardsHtml = pd.candidates.map((g,i) => {
+    const marks = ['1位','2位','3位']; const classes = ['r1','r2','r3'];
+    return `<div class="podium-card ${classes[i]}">
+      <div class="rankmark">${marks[i]}</div>
+      <div class="num">台${g.machine}</div>
+      <div class="meta">
+        ${esc(machineName(g.machineType))}<br>
+        前日差枚 <span class="neg">${g.diff}</span><br>
+        G数${g.games}　BB${g.big}　RB${g.reg}<br>
+        参考: 前日の推定 設定4以上 ${fmtPct(high4Of(g.est.probs))}
+        ${actualResultHtml(analysis, g.key, g.machineType)}
+      </div>
+    </div>`;
+  }).join('');
+
   return `
     <div class="summary-group">
-      <h3>高設定が使われている可能性が高い候補　上位3台（全機種横断）</h3>
+      <h3>前日の差枚が低い候補　上位3台（全機種横断）</h3>
+      <div style="color:var(--text-dim);font-size:11.5px;margin-bottom:10px;">
+        前日 <b style="color:var(--text);">${pd.prevDateStr}</b> にマイナスだった台を、差枚の低い順に並べています（最低G数の絞り込みは適用しません）。
+      </div>
+      ${prevNoticeHtml}
+      ${prevCardsHtml ? `<div class="podium">${prevCardsHtml}</div>` : ''}
+    </div>
+    <div class="summary-group">
+      <h3>参考: 高設定が使われている可能性が高い候補　上位3台（全機種横断）</h3>
       <div class="podium">${highCardsHtml || '<div class="empty">対象データがありません。</div>'}</div>
     </div>
     <div class="summary-group">
@@ -2151,13 +2244,26 @@ function renderMachineBreakdownHtml(analysis){
   const winKey = LOWDIFF_WINDOWS.some(w => w.key === selectedLowDiffWindow) ? selectedLowDiffWindow : 'w1';
   const winDef = lowDiffWindowByKey(winKey);
   const winAgg = analysis.lowDiffWindows[winKey].agg;
-  const typesSet = new Set([...analysis.scored.map(s => s.machineType), ...winAgg.map(g => g.machineType)]);
+  const prevRanked = analysis.prevDay.ranked;
+  const typesSet = new Set([...prevRanked.map(g => g.machineType), ...analysis.scored.map(s => s.machineType), ...winAgg.map(g => g.machineType)]);
   if(!typesSet.size) return '';
   const orderedTypes = MACHINES.map(m => m.id).filter(id => typesSet.has(id));
 
   const blocks = orderedTypes.map(typeId => {
     const highs = analysis.scored.filter(s => s.machineType === typeId).slice(0,3);
     const lows = winAgg.filter(g => g.machineType === typeId).slice().sort((a,b) => a.diff - b.diff).slice(0,3);
+
+    const prevs = prevRanked.filter(g => g.machineType === typeId).slice(0,3);
+
+    const prevRows = prevs.map((g,i) => `<tr>
+        <td class="rank">${i+1}</td>
+        <td class="machine">台${g.machine}</td>
+        <td class="neg">${g.diff}</td>
+        <td>${g.games}</td>
+        <td>${g.big}</td>
+        <td>${g.reg}</td>
+        <td>${fmtPct(high4Of(g.est.probs))}</td>
+      </tr>`).join('') || `<tr><td colspan="7" style="color:var(--text-faint);">${analysis.prevDay.status === 'noData' ? '前日データなし' : '前日マイナスの台なし'}</td></tr>`;
 
     const highRows = highs.map((c,i) => `<tr>
         <td class="rank">${i+1}</td>
@@ -2181,7 +2287,11 @@ function renderMachineBreakdownHtml(analysis){
       <h3 style="margin-bottom:8px;">${esc(machineName(typeId))}</h3>
       <div style="display:flex;gap:16px;flex-wrap:wrap;">
         <div style="flex:1;min-width:280px;">
-          <div style="color:var(--text-dim);font-size:11.5px;margin-bottom:6px;">高設定期待 TOP3（この機種内で比較）</div>
+          <div style="color:var(--text-dim);font-size:11.5px;margin-bottom:6px;">前日の差枚が低い TOP3（${analysis.prevDay.prevDateStr}・この機種内で比較）</div>
+          <table class="rank-table"><thead><tr><th>順位</th><th>台番</th><th>前日差枚</th><th>G数</th><th>BB</th><th>RB</th><th>設定4以上</th></tr></thead><tbody>${prevRows}</tbody></table>
+        </div>
+        <div style="flex:1;min-width:280px;">
+          <div style="color:var(--text-dim);font-size:11.5px;margin-bottom:6px;">参考: 高設定期待 TOP3（この機種内で比較）</div>
           <table class="rank-table"><thead><tr><th>順位</th><th>台番</th><th>期待設定</th><th>設定4以上</th><th>週間期待値</th><th>末尾期待値</th><th>総合トレンド</th></tr></thead><tbody>${highRows}</tbody></table>
         </div>
         <div style="flex:1;min-width:280px;">
@@ -2228,7 +2338,7 @@ function renderActualSummaryHtml(analysis){
   const cls = v => v>=0 ? 'pos' : 'neg';
   const summarize = (label, acts, total) => {
     if(!acts.length){
-      return `<tr><td>${label}</td><td colspan="6" style="color:var(--text-faint);">実績データなし（0/${total}台）</td></tr>`;
+      return `<tr><td>${label}</td><td colspan="6" style="color:var(--text-faint);">${total ? `実績データなし（0/${total}台）` : '候補なし'}</td></tr>`;
     }
     const sum = acts.reduce((s,a) => s + a.diff, 0);
     const plus = acts.filter(a => a.diff > 0).length;
@@ -2246,7 +2356,8 @@ function renderActualSummaryHtml(analysis){
     <table>
       <thead><tr><th>候補</th><th>実績あり</th><th>差枚合計</th><th>平均差枚</th><th>プラス</th><th>平均推定設定</th><th>平均 設定4以上</th></tr></thead>
       <tbody>
-        ${summarize('高設定期待 上位3台', pick(analysis.highSetting), analysis.highSetting.length)}
+        ${summarize('前日差枚が低い 上位3台', pick(analysis.prevDay.candidates), analysis.prevDay.candidates.length)}
+        ${summarize('参考: 高設定期待 上位3台', pick(analysis.highSetting), analysis.highSetting.length)}
         ${summarize('差枚が低い 上位3台（'+winDef.label+'）', pick(lowList), lowList.length)}
         ${summarize('比較: 当日の全台', all, all.length)}
       </tbody>
@@ -2272,6 +2383,7 @@ function renderVerifyTab(){
 
   const analysis = computeCandidateAnalysis(targetDateStr);
   const hasActual = analysis.actualMap.size > 0;
+  const hotLabel = hotDayLabel(targetDateStr);
   const breakdown = renderMachineBreakdownHtml(analysis);
   const breakdownHtml = breakdown
     ? `<details class="breakdown" ${breakdownOpen ? 'open' : ''} ontoggle="breakdownOpen=this.open"><summary>機種ごとの候補を表示（タップで開閉）</summary>${breakdown}</details>`
@@ -2282,6 +2394,7 @@ function renderVerifyTab(){
     <div style="color:var(--text-dim);font-size:12.5px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;">
       <div>
         検証対象日: <b style="color:var(--text);">${analysis.targetLabel}</b>（日付末尾 <b style="color:var(--gold);">${analysis.targetTail}</b>）
+        ${hotLabel ? `<span class="hot-day">${hotLabel}</span>` : ''}
         ／ 集計期間: ${analysis.startStr} 〜 ${analysis.endStr}（対象日の前日までの直近7日間） ／ 全登録機種を横断して算出
         <br><span style="color:var(--text-faint);">配合比 週間${analysis.scoreWeights.week}：末尾${analysis.scoreWeights.tail}：トレンド${analysis.scoreWeights.trend}：曜日${analysis.scoreWeights.weekday} ／ 末尾実績の半減期: ${analysis.tailHalfLife > 0 ? analysis.tailHalfLife+"日" : "なし（等重み）"} ／ 順位指標: ${analysis.metric==='high4'?'設定4以上の確率':'期待設定'}${analysis.tailOverlapExcluded ? ` ／ 週間と重なる末尾実績${analysis.tailOverlapExcluded}件を除外` : ''}
         ／ 事前確率: ${analysis.priorModeUsed === 'auto' ? '自動（EM）' : '手入力'} ／ トレンド: ${trendMethod() === 'em' ? '混合EM' : '従来方式'}（ホール設定で変更可）</span>
@@ -2402,8 +2515,9 @@ function ciVerdict(ci){
 
 /* ============ 期間まとめて成績検証（ウォークフォワード） ============
    期間内で実績データがある日ごとに computeCandidateAnalysisUncached を呼び、
-   候補（高設定期待 上位3台／差枚が低い 上位3台）の当日実績を全台平均と比べて集計する。
+   候補（前日差枚が低い 上位3台／高設定期待 上位3台／差枚が低い 上位3台）の当日実績を全台平均と比べて集計する。
    候補の選定は日付指定検証と同じく「対象日の前日までのデータ」だけを使うので、未来データは混ざらない。
+   候補を出せなかった日は、その候補の集計からだけ除く（ほかの候補や全台平均の集計には影響しない）。
    画面が固まらないよう、数日ずつ setTimeout で区切って処理する。キャッシュは汚さない。
    「全台平均との差」は「その日の候補の平均差枚 − その日の全台平均差枚」の日平均で、誤差幅も出す。 */
 let wfRunId = 0;
@@ -2440,7 +2554,7 @@ function runWalkForward(){
   const ctx = {
     startStr, endStr, winDef: lowDiffWindowByKey(winKey), winKey,
     sw: currentScoreWeights(), metric: currentRankMetric(), hl: tailHalfLife(), minGames: minGamesThreshold(),
-    high: wfNewStats(), low: wfNewStats(), all: wfNewStats(), perDay: [], skipped: 0
+    prev: wfNewStats(), high: wfNewStats(), low: wfNewStats(), all: wfNewStats(), perDay: [], noPrev: 0, noHigh: 0
   };
   const btn = document.getElementById('wfRunBtn');
   btn.disabled = true; btn.textContent = '検証中…';
@@ -2459,16 +2573,18 @@ function runWalkForward(){
       const d = dates[i];
       const a = computeCandidateAnalysisUncached(d);
       const all = [...a.actualMap.values()];
-      if(!all.length || !a.highSetting.length){ ctx.skipped++; continue; }
+      if(!all.length) continue;
+      if(!a.prevDay.candidates.length) ctx.noPrev++;
+      if(!a.highSetting.length) ctx.noHigh++;
       const allAvg = all.reduce((s,r) => s + r.diff, 0) / all.length;
-      const pick = list => list.map(c => a.actualMap.get(c.machineType+'_'+c.machine)).filter(Boolean);
-      const hi = pick(a.highSetting), lo = pick(a.lowDiffWindows[winKey].lowCandidates);
-      wfAdd(ctx.high, hi, allAvg);
-      wfAdd(ctx.low, lo, allAvg);
+      const withActual = list => list.map(c => ({m:c.machine, r:a.actualMap.get(c.machineType+'_'+c.machine)}));
+      const pv = withActual(a.prevDay.candidates), hi = withActual(a.highSetting), lo = withActual(a.lowDiffWindows[winKey].lowCandidates);
+      const acts = list => list.map(p => p.r).filter(Boolean);
+      wfAdd(ctx.prev, acts(pv), allAvg);
+      wfAdd(ctx.high, acts(hi), allAvg);
+      wfAdd(ctx.low, acts(lo), allAvg);
       wfAdd(ctx.all, all, null);
-      ctx.perDay.push({date:d, allAvg, allN:all.length,
-        hi: a.highSetting.map(c => ({m:c.machine, r:a.actualMap.get(c.machineType+'_'+c.machine)})),
-        lo: a.lowDiffWindows[winKey].lowCandidates.map(c => ({m:c.machine, r:a.actualMap.get(c.machineType+'_'+c.machine)}))});
+      ctx.perDay.push({date:d, allAvg, allN:all.length, pv, hi, lo});
     }
     if(i < dates.length){
       out.innerHTML = `<div class="empty">検証中… ${i} / ${dates.length}日</div>`;
@@ -2501,22 +2617,25 @@ function renderWalkForwardHtml(ctx){
   const cell = p => p.r
     ? `台${p.m} <span class="${cls(p.r.diff)}">${fmt(p.r.diff)}</span>`
     : `<span style="color:var(--text-faint);">台${p.m} -</span>`;
+  const cells = list => list.map(cell).join('<br>') || '<span style="color:var(--text-faint);">候補なし</span>';
   const dayRows = ctx.perDay.slice().reverse().map(d => `<tr>
       <td>${d.date}(${WD[weekdayOf(d.date)]})</td>
-      <td>${d.hi.map(cell).join('<br>')}</td>
-      <td>${d.lo.map(cell).join('<br>')}</td>
+      <td>${cells(d.pv)}</td>
+      <td>${cells(d.hi)}</td>
+      <td>${cells(d.lo)}</td>
       <td class="${cls(d.allAvg)}">${fmt(d.allAvg)}（${d.allN}台）</td></tr>`).join('');
   return `
     <div style="color:var(--text-faint);font-size:11px;margin-bottom:8px;">
       期間 ${ctx.startStr} 〜 ${ctx.endStr} ／ 配合比 週間${ctx.sw.week}：末尾${ctx.sw.tail}：トレンド${ctx.sw.trend}：曜日${ctx.sw.weekday}
       ／ 順位指標: ${ctx.metric==='high4'?'設定4以上の確率':'期待設定'} ／ 末尾半減期: ${ctx.hl>0 ? ctx.hl+'日' : 'なし'}
-      ／ 最低G数: ${ctx.minGames || 'なし'}${ctx.skipped ? ` ／ 候補を出せなかった日 ${ctx.skipped}日は除外` : ''}
+      ／ 最低G数: ${ctx.minGames || 'なし'}（前日差枚が低い候補には適用しません）${ctx.noPrev ? ` ／ 前日差枚の候補を出せなかった日 ${ctx.noPrev}日（この候補の集計からだけ除外）` : ''}${ctx.noHigh ? ` ／ 高設定期待の候補を出せなかった日 ${ctx.noHigh}日（この候補の集計からだけ除外）` : ''}
     </div>
     <div class="actual-summary">
     <table>
       <thead><tr><th>候補</th><th>対象</th><th>平均差枚</th><th>全台平均との差（95%の幅）</th><th>プラス率</th><th>平均推定設定</th><th>平均 設定4以上</th><th>全台平均に勝った日</th></tr></thead>
       <tbody>
-        ${row('高設定期待 上位3台', ctx.high, false, 101)}
+        ${row('前日差枚が低い 上位3台', ctx.prev, false, 303)}
+        ${row('参考: 高設定期待 上位3台', ctx.high, false, 101)}
         ${row('差枚が低い 上位3台（'+ctx.winDef.label+'）', ctx.low, false, 202)}
         ${row('比較: 全台', ctx.all, true, 0)}
       </tbody>
@@ -2528,7 +2647,7 @@ function renderWalkForwardHtml(ctx){
       「平均推定設定」「設定4以上」は、当日1日分のG数・BB・RBから推定した値です。
     </div>
     <details class="breakdown"><summary>日別の内訳を表示（${ctx.perDay.length}日）</summary>
-      <table><thead><tr><th>日付</th><th>高設定期待 上位3台</th><th>差枚が低い 上位3台</th><th>当日の全台平均</th></tr></thead>
+      <table><thead><tr><th>日付</th><th>前日差枚が低い 上位3台</th><th>高設定期待 上位3台</th><th>差枚が低い 上位3台</th><th>当日の全台平均</th></tr></thead>
       <tbody>${dayRows}</tbody></table>
     </details>`;
 }
@@ -2924,13 +3043,21 @@ function withAiPromptPrefix(text){
 /* ============ AI相談用テキスト作成 ============ */
 function buildAiConsultText(analysis){
   const lines = [];
-  lines.push(`あなたはジャグラーシリーズの実戦データ分析に詳しいアドバイザーです。以下は「${CONFIG.hall}」の実戦データをもとに算出した設定推測情報です。この情報をもとに、対象日にどの台で高設定が使われていそうか、逆にどの台は避けたほうがよさそうかを、理由とあわせて考察してください。日付末尾による設定変更の傾向（同じ末尾の日を優遇する/しないクセなど）や、直近の差枚状況（据え置き・高稼働による設定変更期待など）も考慮してください。`);
+  lines.push(`あなたはジャグラーシリーズの実戦データ分析に詳しいアドバイザーです。以下は「${CONFIG.hall}」の実戦データをもとに算出した設定推測情報です。この情報をもとに、対象日にどの台で高設定が使われていそうか、逆にどの台は避けたほうがよさそうかを、理由とあわせて考察してください。日付末尾による設定変更の傾向（同じ末尾の日を優遇する/しないクセなど）や、前日と直近の差枚状況（据え置き・高稼働による設定変更期待など）も考慮してください。`);
   lines.push('');
   lines.push(`■ 対象日: ${analysis.targetLabel}（日付末尾: ${analysis.targetTail}）`);
   lines.push(`■ 直近実戦データの集計期間（対象日の前日まで直近7日間）: ${analysis.startStr} 〜 ${analysis.endStr}`);
   lines.push('');
 
-  lines.push(`【1】直近7日間の台別データ（推定設定期待値が高い順。期待値は1〜6の重み付き平均で、6に近いほど高設定寄り）`);
+  const pd = analysis.prevDay;
+  lines.push(`【1】前日の差枚が低い候補（アプリのメイン候補。前日 ${pd.prevDateStr} にマイナスだった台を差枚の低い順に上位3台）`);
+  prevDayNotices(pd).forEach(t => lines.push(`※${t}`));
+  pd.candidates.forEach((g,i) => {
+    lines.push(`  ${i+1}位: ${machineName(g.machineType)} 台${g.machine}（前日差枚${g.diff}／G数${g.games}／BB${g.big}／RB${g.reg}／前日の推定 設定4以上${fmtPct(high4Of(g.est.probs))}）`);
+  });
+  lines.push('');
+
+  lines.push(`【2】直近7日間の台別データ（推定設定期待値が高い順。期待値は1〜6の重み付き平均で、6に近いほど高設定寄り）`);
   if(analysis.weekAgg.length){
     lines.push('機種 / 台番 / 対象日数 / 差枚合計 / G数 / BB / RB / 出率 / 推定設定(期待値) / 信頼度');
     analysis.weekAgg.forEach(g => {
@@ -2941,7 +3068,7 @@ function buildAiConsultText(analysis){
   }
   lines.push('');
 
-  lines.push(`【2】日付末尾${analysis.targetTail}の日の過去実績（対象日自身は除く。全期間から合算${tailHalfLife() > 0 ? "。推定設定は半減期"+tailHalfLife()+"日の時間減衰つき" : ""}${excludeWeekFromTail() ? '。【1】の7日間と重なる日は除外' : ''}）`);
+  lines.push(`【3】日付末尾${analysis.targetTail}の日の過去実績（対象日自身は除く。全期間から合算${tailHalfLife() > 0 ? "。推定設定は半減期"+tailHalfLife()+"日の時間減衰つき" : ""}${excludeWeekFromTail() ? '。【2】の7日間と重なる日は除外' : ''}）`);
   if(analysis.tailAgg.length){
     lines.push('機種 / 台番 / 対象日数 / 差枚合計 / G数 / BB / RB / 推定設定(期待値)');
     analysis.tailAgg.forEach(g => {
@@ -2953,8 +3080,8 @@ function buildAiConsultText(analysis){
   lines.push('');
 
   const sw = analysis.scoreWeights;
-  lines.push(`【3】アプリが機械的に算出した候補（参考情報。週間・末尾実績・末尾トレンド・曜日を 週間${sw.week}:末尾${sw.tail}:トレンド${sw.trend}:曜日${sw.weekday} で重み付き平均し、${analysis.metric==='high4'?'設定4以上の確率':'期待設定'}の高い順）`);
-  lines.push('◯高設定期待候補:');
+  lines.push(`【4】参考: 従来の方法でアプリが算出した候補（週間・末尾実績・末尾トレンド・曜日を 週間${sw.week}:末尾${sw.tail}:トレンド${sw.trend}:曜日${sw.weekday} で重み付き平均し、${analysis.metric==='high4'?'設定4以上の確率':'期待設定'}の高い順）`);
+  lines.push('◯参考: 高設定期待候補:');
   analysis.highSetting.forEach((c,i) => {
     lines.push(`  ${i+1}位: ${machineName(c.machineType)} 台${c.machine}（期待設定${c.scoreExp.toFixed(2)}／設定4以上${fmtPct(c.scoreH4)}／${c.basis}）`);
   });
@@ -2972,7 +3099,7 @@ function buildAiConsultText(analysis){
   lines.push('');
 
   if(analysis.actualMap.size > 0){
-    lines.push(`【4】対象日（${analysis.targetDateStr}）の実績データ（検証用。すでに登録済み）`);
+    lines.push(`【5】対象日（${analysis.targetDateStr}）の実績データ（検証用。すでに登録済み）`);
     lines.push('機種 / 台番 / 差枚 / G数 / BB / RB / その日の推定設定');
     [...analysis.actualMap.values()].forEach(a => {
       const e = estimateSetting(a.machineType, a.games, a.big, a.reg);

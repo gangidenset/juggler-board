@@ -1,0 +1,220 @@
+"""公開用アプリ（index.html）の翌日候補まわりのテスト。
+
+index.html のスクリプトを Node で起動し、架空のデータで関数を実行する（実店舗のデータは使わない）。
+"""
+import copy
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+INDEX = Path(__file__).resolve().parents[2] / "01_公開用_スマホ" / "index.html"
+HARNESS = Path(__file__).with_name("pwa_harness.js")
+pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node が必要")
+
+
+@pytest.fixture
+def pwa(tmp_path):
+    def run(script, data=None, machines=None, config=None, storage_full=False):
+        storage = {}
+        if data is not None:
+            storage["juggler_data_v2"] = data
+        if machines is not None:
+            storage["juggler_machines_v2"] = machines
+        if config is not None:
+            storage["juggler_config_v2"] = config
+        f = tmp_path / "scenario.json"
+        f.write_text(json.dumps({"storage": storage, "script": script, "storageFull": storage_full}), encoding="utf-8")
+        p = subprocess.run(["node", str(HARNESS), str(INDEX), str(f)], capture_output=True, text=True, encoding="utf-8")
+        assert p.returncode == 0, p.stderr
+        return json.loads(p.stdout)
+    return run
+
+
+def row(date, machine, diff, mtype="my_juggler", games=7000, big=26, reg=20):
+    return {"date": date, "machineType": mtype, "machine": machine, "diff": diff, "games": games, "big": big, "reg": reg}
+
+
+# ---- 機種名の一致と、保存済み機種設定の移行 ----
+
+MATCH = "(matchMachineBySheet('ネオアイムジャグラー') || {}).id"
+
+
+@pytest.fixture
+def old_machines(pwa):
+    """別名「ネオアイムジャグラー」がなかった頃に保存された機種設定。"""
+    ms = pwa("DEFAULT_MACHINES")
+    aim = next(m for m in ms if m["id"] == "aim_juggler")
+    aim["aliases"] = [a for a in aim["aliases"] if a != "ネオアイムジャグラー"]
+    return ms
+
+
+def test_neo_aim_matches_by_default(pwa):
+    assert pwa(MATCH) == "aim_juggler"
+
+
+def test_saved_machines_get_alias(pwa, old_machines):
+    got = pwa(f"({{id: {MATCH}, saved: saved('juggler_machines_v2')}})", machines=old_machines)
+    assert got["id"] == "aim_juggler"
+    aim = next(m for m in got["saved"] if m["id"] == "aim_juggler")
+    assert aim["aliases"].count("ネオアイムジャグラー") == 1
+
+
+@pytest.mark.parametrize("field", ["name", "aliases"])
+def test_alias_registered_to_other_machine_is_kept(pwa, old_machines, field):
+    mine = copy.deepcopy(old_machines[0])
+    mine.update(id="machine_1", name="自分の機種", aliases=[])
+    mine[field] = "ネオアイムジャグラー" if field == "name" else ["ネオアイムジャグラー"]
+    before = old_machines + [mine]
+    got = pwa(f"({{id: {MATCH}, machines: MACHINES}})", machines=before)
+    assert got == {"id": "machine_1", "machines": before}
+
+
+def test_startup_survives_full_storage(pwa, old_machines):
+    assert pwa(MATCH, machines=old_machines, storage_full=True) == "aim_juggler"
+
+
+def test_restoring_old_backup_migrates_machines(pwa, old_machines):
+    backup = {"_type": "juggler_app_backup", "machines": old_machines, "data": []}
+    got = pwa(f"importJsonBackupFile({{text: {json.dumps(json.dumps(backup))}}});"
+              f"({{id: {MATCH}, saved: saved('juggler_machines_v2')}})")
+    assert got["id"] == "aim_juggler"
+    assert "ネオアイムジャグラー" in next(m for m in got["saved"] if m["id"] == "aim_juggler")["aliases"]
+
+
+# ---- 前日の差枚が低い候補 ----
+
+TARGET = "2026-03-10"
+PREV = "2026-03-09"
+
+
+def prev_day(target=TARGET, setup=""):
+    return (f"{setup}; (() => {{ const p = computeCandidateAnalysis('{target}').prevDay;"
+            "return {...p, ranked: p.ranked.map(g => [g.machine, g.diff]), candidates: p.candidates.map(g => g.machine),"
+            " notices: prevDayNotices(p)}; })()")
+
+
+def test_prev_day_order_and_exclusion(pwa):
+    data = [row(PREV, 5, -500), row(PREV, 12, -1500), row(PREV, 9, -1500, "aim_juggler"), row(PREV, 2, 0),
+            row(PREV, 1, 800), row(PREV, 7, -100), row("2026-03-08", 3, -9000)]
+    got = pwa(prev_day(), data=data)
+    assert got["ranked"] == [[9, -1500], [12, -1500], [5, -500], [7, -100]]
+    assert got["candidates"] == [9, 12, 5]
+    assert (got["status"], got["notices"]) == ("ok", [])
+
+
+def test_missing_prev_day_is_not_substituted(pwa):
+    got = pwa(prev_day(), data=[row("2026-03-08", 1, -3000), row(TARGET, 1, -3000)])
+    assert (got["status"], got["ranked"], got["candidates"]) == ("noData", [], [])
+    assert got["notices"] == [f"前日（{PREV}）のデータが未登録です。取り込むと候補を表示します"]
+
+
+def test_no_minus_machine(pwa):
+    got = pwa(prev_day(), data=[row(PREV, 1, 0), row(PREV, 2, 10)])
+    assert (got["status"], got["candidates"], got["notices"]) == ("noMinus", [], ["前日マイナスの台がありません"])
+
+
+@pytest.mark.parametrize("count,max_date,warned", [
+    (7, "2026-02-08", True),    # 前日を含む30日間の初日
+    (8, "2026-02-08", False),   # ちょうど80%は警告しない
+    (7, "2026-02-07", False),   # 31日前は見ない
+    (7, TARGET, False),         # 対象日以降は見ない
+])
+def test_partial_prev_day_warning(pwa, count, max_date, warned):
+    data = [row(PREV, i, -100 - i) for i in range(count)] + [row(max_date, i, 0) for i in range(10)]
+    got = pwa(prev_day(), data=data)
+    assert got["notices"] == ([f"前日データは {count}台／10台分です"] if warned else [])
+    assert len(got["candidates"]) == 3
+
+
+def test_target_day_and_future_do_not_change_candidates(pwa):
+    past = [row(f"2026-03-{d:02d}", m, (m * 37 + d * 101) % 900 - 600) for d in range(1, 10) for m in range(1, 41)]
+    future = [row(f"2026-03-{d}", m, -5000 + m, big=40, reg=40) for d in range(10, 13) for m in range(1, 61)]
+    script = f"computeCandidateAnalysis('{TARGET}').prevDay"
+    base = pwa(script, data=past)
+    assert len(base["candidates"]) == 3
+    assert pwa(script, data=past + future) == base
+
+
+def test_min_games_filter_is_not_applied(pwa):
+    data = [row(PREV, 1, -300), row(PREV, 2, -200)]
+    setup = "document.getElementById('minGamesFilter').value = '10000'"
+    got = pwa(f"{setup}; const a = computeCandidateAnalysis('{TARGET}');"
+              "({prev: a.prevDay.candidates.map(g => g.machine), week: a.weekAgg.length,"
+              " html: renderCandidateSectionsHtml(a), breakdown: renderMachineBreakdownHtml(a)})", data=data)
+    assert (got["prev"], got["week"]) == ([1, 2], 0)
+    assert "台1<" in got["html"] and "台1<" in got["breakdown"]
+
+
+def test_main_candidates_are_rendered_first(pwa):
+    data = [row(PREV, 1, -300), row(TARGET, 1, 1234)]
+    html = pwa(f"renderCandidateSectionsHtml(computeCandidateAnalysis('{TARGET}'))", data=data)
+    heads = re.findall(r"<h3>(.*?)　", html)
+    assert heads == ["前日の差枚が低い候補", "参考: 高設定が使われている可能性が高い候補", "差枚数が低い候補"]
+    first = html.split("<h3>")[1]
+    for text in ("マイジャグラー", "-300", "G数7000", "BB26", "RB20", "設定4以上", "+1234"):
+        assert text in first
+
+
+# ---- 検証画面・答え合わせ・AI相談用テキスト ----
+
+WALK = """(async () => {
+  document.getElementById('wfStart').value = '%s'; document.getElementById('wfEnd').value = '%s';
+  let ctx; const orig = renderWalkForwardHtml; renderWalkForwardHtml = c => { ctx = c; return orig(c); };
+  runWalkForward();
+  const out = document.getElementById('wfResult');
+  while(!ctx && !out.innerHTML.includes('エラー')) await new Promise(r => setTimeout(r, 5));
+  if(!ctx) throw new Error(out.innerHTML);
+  const st = k => ({days: ctx[k].days, picks: ctx[k].picks, sum: ctx[k].sumDiff, plus: ctx[k].plus, excess: ctx[k].excess});
+  return {prev: st('prev'), high: st('high'), all: st('all'), noPrev: ctx.noPrev, noHigh: ctx.noHigh, html: out.innerHTML,
+    perDay: ctx.perDay.map(d => [d.date, d.pv.map(p => p.m)])};
+})()"""
+
+
+def test_walk_forward_counts_prev_day_independently(pwa):
+    data = [row("2026-03-01", 1, -100), row("2026-03-01", 2, -200),
+            row("2026-03-02", 1, 900), row("2026-03-02", 2, -300),
+            row("2026-03-04", 1, 50), row("2026-03-04", 2, 60)]
+    # 最低G数で高設定期待の候補が全滅しても、前日候補は集計される
+    got = pwa("document.getElementById('minGamesFilter').value = '9999999';" + WALK % ("2026-03-01", "2026-03-04"), data=data)
+    assert got["perDay"] == [["2026-03-01", []], ["2026-03-02", [2, 1]], ["2026-03-04", []]]
+    assert got["prev"] == {"days": 1, "picks": 2, "sum": 600, "plus": 1, "excess": [0]}
+    assert (got["high"]["days"], got["all"]["days"], got["noPrev"], got["noHigh"]) == (0, 3, 2, 3)
+    assert "前日差枚が低い 上位3台" in got["html"]
+
+
+def test_actual_summary_and_ai_text_include_prev_day(pwa):
+    data = [row(PREV, 1, -300), row(PREV, 2, -700), row(TARGET, 1, 1000), row(TARGET, 2, -400)]
+    got = pwa(f"const a = computeCandidateAnalysis('{TARGET}'); [renderActualSummaryHtml(a), buildAiConsultText(a)]", data=data)
+    first = got[0].split("<tbody>")[1].split("</tr>")[0]
+    assert "前日差枚が低い 上位3台" in first and "2/2台" in first and "+600" in first
+    text = got[1]
+    assert re.findall(r"【(\d)】", re.sub(r"。【2】の7日間", "", text)) == ["1", "2", "3", "4", "5"]
+    assert "【1】前日の差枚が低い候補" in text and "1位: マイジャグラー 台2（前日差枚-700" in text
+    assert "【4】参考" in text
+
+
+# ---- 狙い目の日・事前確率の既定値 ----
+
+def test_hot_day_label(pwa):
+    label = "狙い目の日（5・7・8のつく日）"
+    days = ["2026-03-05", "2026-03-17", "2026-03-28", "2026-03-10", "2026-03-31"]
+    assert pwa(f"{json.dumps(days)}.map(hotDayLabel)") == [label, label, label, "", ""]
+    shown = pwa("['2026-03-15', '2026-03-16'].map(d => { document.getElementById('verifyDate').value = d;"
+                " renderVerifyTab(); return document.getElementById('tabVerify').innerHTML; })", data=[row(PREV, 1, -1)])
+    assert label in shown[0] and label not in shown[1]
+
+
+@pytest.mark.parametrize("saved,expected", [(None, "auto"), ({}, "auto"), ({"priorMode": "auto"}, "auto"),
+                                            ({"priorMode": "manual"}, "manual")])
+def test_prior_mode_default(pwa, saved, expected):
+    config = None if saved is None else {"hall": "テスト店", "hallId": "TEST", "targets": [1], **saved}
+    assert pwa("priorMode()", config=config) == expected
+
+
+def test_actual_summary_without_prev_day_candidates(pwa):
+    html = pwa(f"renderActualSummaryHtml(computeCandidateAnalysis('{TARGET}'))", data=[row(TARGET, 1, 1000)])
+    assert "候補なし" in html.split("<tbody>")[1].split("</tr>")[0]
