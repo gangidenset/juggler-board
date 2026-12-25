@@ -544,7 +544,7 @@ const DEFAULT_MACHINES = [
   {
     id: 'aim_juggler',
     name: 'アイムジャグラー',
-    aliases: ['アイムジャグラー','ネオアイム','アイム','aimjuggler','aim_juggler','アイムジャグラーEX'],
+    aliases: ['アイムジャグラー','ネオアイムジャグラー','ネオアイム','アイム','aimjuggler','aim_juggler','アイムジャグラーEX'],
     table: {
       1:{big:273.1, reg:439.8, payout:97.63},
       2:{big:269.7, reg:399.6, payout:98.50},
@@ -640,6 +640,10 @@ const STORAGE_KEY = 'juggler_data_v2';
 const CONFIG_KEY = 'juggler_config_v2';
 const MACHINES_KEY = 'juggler_machines_v2';
 
+/* 後から既定機種に加えた別名。以前のバージョンで保存された機種設定には入っていないので migrateMachines で補う。
+   起動時の loadMachines() から使うので、MACHINES より前に置くこと。 */
+const ADDED_ALIASES = [{id:'aim_juggler', alias:'ネオアイムジャグラー'}];
+
 let CONFIG = loadConfig();
 let MACHINES = loadMachines();
 let DATA = loadData();
@@ -667,14 +671,27 @@ function loadMachines(){
   let list = null;
   if(raw){ try{ const v = JSON.parse(raw); if(Array.isArray(v) && v.length) list = v; }catch(e){} }
   if(!list){ return JSON.parse(JSON.stringify(DEFAULT_MACHINES)); }
-  // 以前のバージョンで保存されたデータに、新しく追加された既定機種をマージする
-  const existingIds = new Set(list.map(m=>m.id));
+  if(migrateMachines(list)){
+    // 保存容量が足りなくても起動は止めない（次回の起動時にもう一度移行する）
+    try{ localStorage.setItem(MACHINES_KEY, JSON.stringify(list)); }catch(e){}
+  }
+  return list;
+}
+/* 以前のバージョンで保存された機種設定（localStorage・JSONバックアップ）を今の形に補う。list を直接書き換え、変更したら true を返す。
+   ・新しく追加された既定機種をマージする
+   ・後から加えた別名は、どの機種にも一致しないときだけ追加する（利用者が別の機種に登録済みなら変更しない） */
+function migrateMachines(list){
   let changed = false;
-  DEFAULT_MACHINES.forEach(dm=>{
+  const existingIds = new Set(list.map(m => m.id));
+  DEFAULT_MACHINES.forEach(dm => {
     if(!existingIds.has(dm.id)){ list.push(JSON.parse(JSON.stringify(dm))); changed = true; }
   });
-  if(changed) localStorage.setItem(MACHINES_KEY, JSON.stringify(list));
-  return list;
+  ADDED_ALIASES.forEach(({id, alias}) => {
+    if(findMachineByName(list, alias)) return;
+    const m = list.find(x => x.id === id);
+    if(m){ m.aliases = [...(m.aliases || []), alias]; changed = true; }
+  });
+  return changed;
 }
 function saveMachinesToStorage(){ localStorage.setItem(MACHINES_KEY, JSON.stringify(MACHINES)); invalidateAnalysisCache(); }
 
@@ -862,14 +879,15 @@ function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","
 function normalizeName(s){
   return String(s).trim().toLowerCase().replace(/[\s　]/g,'');
 }
-function matchMachineBySheet(sheetName){
-  const n = normalizeName(sheetName);
-  for(const m of MACHINES){
+function findMachineByName(list, name){
+  const n = normalizeName(name);
+  for(const m of list){
     if(normalizeName(m.name) === n) return m;
-    if(m.aliases.some(a => normalizeName(a) === n)) return m;
+    if((m.aliases || []).some(a => normalizeName(a) === n)) return m;
   }
   return null;
 }
+function matchMachineBySheet(sheetName){ return findMachineByName(MACHINES, sheetName); }
 
 /* ============ 統計計算 ============ */
 /* 計算結果をキャッシュするだけで、返す値は従来と完全に同一。
@@ -1854,7 +1872,7 @@ function importJsonBackupFile(file){
       `「キャンセル」→ データのみ、既存データに追加・更新でマージします（機種・ホール設定は変更しません）`
     );
     if(replaceAll){
-      if(obj.machines && obj.machines.length) MACHINES = obj.machines;
+      if(obj.machines && obj.machines.length){ MACHINES = obj.machines; migrateMachines(MACHINES); }
       if(obj.config) CONFIG = { ...CONFIG, ...obj.config, prior: obj.config.prior || {...DEFAULT_PRIOR} };
       DATA = obj.data;
       saveMachinesToStorage(); saveConfig(); saveData();
