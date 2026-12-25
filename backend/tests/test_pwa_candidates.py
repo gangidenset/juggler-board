@@ -195,3 +195,26 @@ def test_actual_summary_and_ai_text_include_prev_day(pwa):
     assert re.findall(r"【(\d)】", re.sub(r"。【2】の7日間", "", text)) == ["1", "2", "3", "4", "5"]
     assert "【1】前日の差枚が低い候補" in text and "1位: マイジャグラー 台2（前日差枚-700" in text
     assert "【4】参考" in text
+
+
+# ---- 狙い目の日・事前確率の既定値 ----
+
+def test_hot_day_label(pwa):
+    label = "狙い目の日（5・7・8のつく日）"
+    days = ["2026-03-05", "2026-03-17", "2026-03-28", "2026-03-10", "2026-03-31"]
+    assert pwa(f"{json.dumps(days)}.map(hotDayLabel)") == [label, label, label, "", ""]
+    shown = pwa("['2026-03-15', '2026-03-16'].map(d => { document.getElementById('verifyDate').value = d;"
+                " renderVerifyTab(); return document.getElementById('tabVerify').innerHTML; })", data=[row(PREV, 1, -1)])
+    assert label in shown[0] and label not in shown[1]
+
+
+@pytest.mark.parametrize("saved,expected", [(None, "auto"), ({}, "auto"), ({"priorMode": "auto"}, "auto"),
+                                            ({"priorMode": "manual"}, "manual")])
+def test_prior_mode_default(pwa, saved, expected):
+    config = None if saved is None else {"hall": "テスト店", "hallId": "TEST", "targets": [1], **saved}
+    assert pwa("priorMode()", config=config) == expected
+
+
+def test_actual_summary_without_prev_day_candidates(pwa):
+    html = pwa(f"renderActualSummaryHtml(computeCandidateAnalysis('{TARGET}'))", data=[row(TARGET, 1, 1000)])
+    assert "候補なし" in html.split("<tbody>")[1].split("</tr>")[0]

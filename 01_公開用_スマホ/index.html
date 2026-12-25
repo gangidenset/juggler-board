@@ -114,6 +114,7 @@
   .pos{color:var(--green);} .neg{color:var(--red);}
 
   .empty{color:var(--text-faint);font-size:12.5px;text-align:center;padding:30px 0;}
+  .hot-day{display:inline-block;color:#1a1a1a;background:var(--gold);border-radius:5px;padding:1px 8px;font-size:11.5px;font-weight:700;}
   .notice{color:var(--gold);font-size:12.5px;line-height:1.6;border:1px solid rgba(212,175,55,.4);
     border-radius:8px;padding:8px 12px;margin-bottom:10px;}
   .foot-note{color:var(--text-faint);font-size:11px;margin-top:20px;line-height:1.6;}
@@ -364,7 +365,7 @@
 
       <div class="foot-note">
         推定ロジック: 各機種の公表設定差（BIG確率・REG確率）をもとに、観測されたG数・BB・RB回数からポアソン分布による尤度を算出し、設定1〜6の事後確率を推定しています。実戦データはブレが大きいため、あくまで参考値としてご利用ください。<br>
-        「日付指定検証」は、任意の日付を指定して候補選定ロジックを確認できる画面です。指定日の前日までの直近7日間データと、指定日と同じ日付末尾の過去実績（指定日自身は除く）、末尾トレンド、曜日トレンドから「高設定期待候補」上位3台を算出し、「差枚数が低い候補」は1〜4週間の期間を切り替えて確認できます。実際にその日のデータが登録されていれば「実績」として各候補に表示します。過去の日付を指定すれば、候補選定ロジックが実際にどれだけ当たっていたかを振り返って検証できます。
+        「日付指定検証」は、任意の日付を指定して候補選定ロジックを確認できる画面です。メインの候補は「前日の差枚が低い候補」で、指定日の前日にマイナスだった台を差枚の低い順に上位3台表示します（前日のデータがない日は候補を出しません）。参考として、指定日の前日までの直近7日間データと、指定日と同じ日付末尾の過去実績（指定日自身は除く）、末尾トレンド、曜日トレンドから「高設定期待候補」上位3台を算出し、「差枚数が低い候補」は1〜4週間の期間を切り替えて確認できます。候補は翌日の差枚の傾向をもとにしたもので、実際の設定を示すものではありません。実際にその日のデータが登録されていれば「実績」として各候補に表示します。過去の日付を指定すれば、候補選定ロジックが実際にどれだけ当たっていたかを振り返って検証できます。
       </div>
     </div>
   </div>
@@ -382,7 +383,7 @@
     <label style="margin-top:16px;">事前確率の決め方</label>
     <select id="cfgPriorMode">
       <option value="manual">手入力（下の入力欄の値を使う）</option>
-      <option value="auto">自動（対象日の前日までの直近180日から機種別にEM推定）</option>
+      <option value="auto">自動（対象日の前日までの直近180日から機種別にEM推定・既定）</option>
     </select>
     <div style="color:var(--text-faint);font-size:11px;margin-top:4px;">
       「自動」にすると、日ごとに「その日より前のデータ」から機種別の設定配分を推定して事前確率に使います。
@@ -402,7 +403,7 @@
 
     <label style="margin-top:16px;">設定推測の事前確率（ベース設定配分・任意）</label>
     <div style="color:var(--text-faint);font-size:11px;margin-bottom:6px;">
-      未入力・全て0の場合は「ホール既定値（設定1:65% / 2:15% / 3〜6:各5%）」として扱われます。
+      事前確率の決め方が「手入力」のときに使います。未入力・全て0の場合は「ホール既定値（設定1:65% / 2:15% / 3〜6:各5%）」として扱われます。
       ホールのベース設定の傾向（例: 1・2が多い）が分かっている場合、比率を入力すると
       少ないゲーム数での「上振れによる誤判定」を抑えられます。数値は合計に対する比率として
       自動で正規化されるため、100%ちょうどにする必要はありません。
@@ -943,6 +944,12 @@ function derive(games, big, reg, diff){
 
 /* ============ 週間集計・日付末尾別集計 共通ヘルパー ============ */
 const WD = ['日','月','火','水','木','金','土'];
+/* 狙い目の日（日付末尾）。画面に表示するだけで、候補の順位の計算には使わない
+   （その日の全台に同じ点が付くだけで、順位は変わらないため）。傾向が変わったらここの数字を変える。 */
+const HOT_DAY_TAILS = [5, 7, 8];
+function hotDayLabel(dateStr){
+  return HOT_DAY_TAILS.includes(dayTail(dateStr)) ? `狙い目の日（${HOT_DAY_TAILS.join('・')}のつく日）` : '';
+}
 function dayTail(dateStr){
   const day = parseInt(dateStr.slice(8,10), 10);
   return day % 10;
@@ -1270,7 +1277,8 @@ function computeTrendAnalysis(refDateStr, filterType){
 const AUTO_PRIOR_DAYS = 180;
 const AUTO_PRIOR_ALPHA = 100;
 var AUTO_PRIOR_CACHE = new Map(); // endStr -> {all, byType, n} | null
-function priorMode(){ return (CONFIG && CONFIG.priorMode === 'auto') ? 'auto' : 'manual'; }
+/* 未設定なら自動（EM）。利用者が「手入力」を保存している場合だけ手入力にする。 */
+function priorMode(){ return (CONFIG && CONFIG.priorMode === 'manual') ? 'manual' : 'auto'; }
 function autoPriorAt(endStr){
   if(AUTO_PRIOR_CACHE.has(endStr)) return AUTO_PRIOR_CACHE.get(endStr);
   const rows = rowsFromDateRange(SORTED_DATES, DATE_ROWS, shiftDateStr(endStr, -(AUTO_PRIOR_DAYS-1)), endStr);
@@ -2330,7 +2338,7 @@ function renderActualSummaryHtml(analysis){
   const cls = v => v>=0 ? 'pos' : 'neg';
   const summarize = (label, acts, total) => {
     if(!acts.length){
-      return `<tr><td>${label}</td><td colspan="6" style="color:var(--text-faint);">実績データなし（0/${total}台）</td></tr>`;
+      return `<tr><td>${label}</td><td colspan="6" style="color:var(--text-faint);">${total ? `実績データなし（0/${total}台）` : '候補なし'}</td></tr>`;
     }
     const sum = acts.reduce((s,a) => s + a.diff, 0);
     const plus = acts.filter(a => a.diff > 0).length;
@@ -2375,6 +2383,7 @@ function renderVerifyTab(){
 
   const analysis = computeCandidateAnalysis(targetDateStr);
   const hasActual = analysis.actualMap.size > 0;
+  const hotLabel = hotDayLabel(targetDateStr);
   const breakdown = renderMachineBreakdownHtml(analysis);
   const breakdownHtml = breakdown
     ? `<details class="breakdown" ${breakdownOpen ? 'open' : ''} ontoggle="breakdownOpen=this.open"><summary>機種ごとの候補を表示（タップで開閉）</summary>${breakdown}</details>`
@@ -2385,6 +2394,7 @@ function renderVerifyTab(){
     <div style="color:var(--text-dim);font-size:12.5px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;">
       <div>
         検証対象日: <b style="color:var(--text);">${analysis.targetLabel}</b>（日付末尾 <b style="color:var(--gold);">${analysis.targetTail}</b>）
+        ${hotLabel ? `<span class="hot-day">${hotLabel}</span>` : ''}
         ／ 集計期間: ${analysis.startStr} 〜 ${analysis.endStr}（対象日の前日までの直近7日間） ／ 全登録機種を横断して算出
         <br><span style="color:var(--text-faint);">配合比 週間${analysis.scoreWeights.week}：末尾${analysis.scoreWeights.tail}：トレンド${analysis.scoreWeights.trend}：曜日${analysis.scoreWeights.weekday} ／ 末尾実績の半減期: ${analysis.tailHalfLife > 0 ? analysis.tailHalfLife+"日" : "なし（等重み）"} ／ 順位指標: ${analysis.metric==='high4'?'設定4以上の確率':'期待設定'}${analysis.tailOverlapExcluded ? ` ／ 週間と重なる末尾実績${analysis.tailOverlapExcluded}件を除外` : ''}
         ／ 事前確率: ${analysis.priorModeUsed === 'auto' ? '自動（EM）' : '手入力'} ／ トレンド: ${trendMethod() === 'em' ? '混合EM' : '従来方式'}（ホール設定で変更可）</span>
@@ -3033,7 +3043,7 @@ function withAiPromptPrefix(text){
 /* ============ AI相談用テキスト作成 ============ */
 function buildAiConsultText(analysis){
   const lines = [];
-  lines.push(`あなたはジャグラーシリーズの実戦データ分析に詳しいアドバイザーです。以下は「${CONFIG.hall}」の実戦データをもとに算出した設定推測情報です。この情報をもとに、対象日にどの台で高設定が使われていそうか、逆にどの台は避けたほうがよさそうかを、理由とあわせて考察してください。日付末尾による設定変更の傾向（同じ末尾の日を優遇する/しないクセなど）や、直近の差枚状況（据え置き・高稼働による設定変更期待など）も考慮してください。`);
+  lines.push(`あなたはジャグラーシリーズの実戦データ分析に詳しいアドバイザーです。以下は「${CONFIG.hall}」の実戦データをもとに算出した設定推測情報です。この情報をもとに、対象日にどの台で高設定が使われていそうか、逆にどの台は避けたほうがよさそうかを、理由とあわせて考察してください。日付末尾による設定変更の傾向（同じ末尾の日を優遇する/しないクセなど）や、前日と直近の差枚状況（据え置き・高稼働による設定変更期待など）も考慮してください。`);
   lines.push('');
   lines.push(`■ 対象日: ${analysis.targetLabel}（日付末尾: ${analysis.targetTail}）`);
   lines.push(`■ 直近実戦データの集計期間（対象日の前日まで直近7日間）: ${analysis.startStr} 〜 ${analysis.endStr}`);
