@@ -185,6 +185,11 @@
   table tbody{display:table;width:auto;min-width:100%;}
   th,
   td{white-space:nowrap;}
+  /* 機種ごとの表は、見出しと値の列がずれないように1つの表として並べる */
+  .rank-table thead,
+  .rank-table tbody{display:contents;}
+  .rank-table th,
+  .rank-table td{padding-left:7px;padding-right:7px;}
   .data-list{overflow-x:auto;}
 
   /* 入力フォームは1カラムにして押しやすくする */
@@ -1998,6 +2003,14 @@ function renderCandidateSectionsHtml(analysis){
   `;
 }
 
+/* 機種ごとの表の「当日差枚」のセル。対象日の実績は表示だけに使い、候補選びには使わない。 */
+function actualDiffCellHtml(analysis, g){
+  const a = analysis.actualMap.get(g.machineType+'_'+g.machine);
+  if(!a) return '<td style="color:var(--text-faint);">-</td>';
+  if(a.diff === 0) return '<td>0</td>';
+  return `<td class="${a.diff > 0 ? 'pos' : 'neg'}">${a.diff > 0 ? '+' : ''}${a.diff}</td>`;
+}
+
 function renderMachineBreakdownHtml(analysis){
   const winKey = LOWDIFF_WINDOWS.some(w => w.key === selectedLowDiffWindow) ? selectedLowDiffWindow : 'w1';
   const winDef = lowDiffWindowByKey(winKey);
@@ -2016,30 +2029,32 @@ function renderMachineBreakdownHtml(analysis){
         <td class="rank">${i+1}</td>
         <td class="machine">台${g.machine}</td>
         <td class="neg">${g.diff}</td>
+        ${actualDiffCellHtml(analysis, g)}
         <td>${g.games}</td>
         <td>${g.big}</td>
         <td>${g.reg}</td>
         <td>${fmtPct(high4Of(g.est.probs))}</td>
-      </tr>`).join('') || `<tr><td colspan="7" style="color:var(--text-faint);">${analysis.prevDay.status === 'noData' ? '前日データなし' : '前日マイナスの台なし'}</td></tr>`;
+      </tr>`).join('') || `<tr><td colspan="8" style="color:var(--text-faint);">${analysis.prevDay.status === 'noData' ? '前日データなし' : '前日マイナスの台なし'}</td></tr>`;
 
     const lowRows = lows.map((g,i) => `<tr>
         <td class="rank">${i+1}</td>
         <td class="machine">台${g.machine}</td>
         <td class="${g.diff>=0?'pos':'neg'}">${g.diff>=0?'+':''}${g.diff}</td>
+        ${actualDiffCellHtml(analysis, g)}
         <td>${g.games}</td>
         <td>設定${g.est.best}(${g.est.expected.toFixed(2)})</td>
-      </tr>`).join('') || `<tr><td colspan="5" style="color:var(--text-faint);">対象データなし</td></tr>`;
+      </tr>`).join('') || `<tr><td colspan="6" style="color:var(--text-faint);">対象データなし</td></tr>`;
 
     return `<div class="summary-group">
       <h3 style="margin-bottom:8px;">${esc(machineName(typeId))}</h3>
       <div style="display:flex;gap:16px;flex-wrap:wrap;">
         <div style="flex:1;min-width:280px;">
           <div style="color:var(--text-dim);font-size:11.5px;margin-bottom:6px;">前日の差枚が低い TOP3（${analysis.prevDay.prevDateStr}・この機種内で比較）</div>
-          <table class="rank-table"><thead><tr><th>順位</th><th>台番</th><th>前日差枚</th><th>G数</th><th>BB</th><th>RB</th><th>設定4以上</th></tr></thead><tbody>${prevRows}</tbody></table>
+          <table class="rank-table"><thead><tr><th>順位</th><th>台番</th><th>前日差枚</th><th>当日差枚</th><th>G数</th><th>BB</th><th>RB</th><th>設定4以上</th></tr></thead><tbody>${prevRows}</tbody></table>
         </div>
         <div style="flex:1;min-width:280px;">
           <div style="color:var(--text-dim);font-size:11.5px;margin-bottom:6px;">差枚数が低い TOP3（${winDef.label}・この機種内で比較）</div>
-          <table class="rank-table"><thead><tr><th>順位</th><th>台番</th><th>差枚合計</th><th>G数</th><th>推定設定</th></tr></thead><tbody>${lowRows}</tbody></table>
+          <table class="rank-table"><thead><tr><th>順位</th><th>台番</th><th>差枚合計</th><th>当日差枚</th><th>G数</th><th>推定設定</th></tr></thead><tbody>${lowRows}</tbody></table>
         </div>
       </div>
     </div>`;

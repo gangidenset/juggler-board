@@ -250,3 +250,59 @@ def test_settings_save_keeps_working(pwa):
     config = {"hall": "テスト店", "hallId": "TEST", "targets": [1], "scoreWeights": {"week": 1}, "rankMetric": "high4", "tailHalfLife": 60}
     got = pwa("openSettings(); saveSettings(); [saved('juggler_config_v2').tailHalfLife, priorMode()]", config=config)
     assert got == [60, "auto"]
+
+
+# ---- 機種ごとの候補の「当日差枚」 ----
+
+def breakdown_tables(html):
+    """機種ごとの表を [(見出し, [行のセル, ...]), ...] にする。セルは (class, 文字)。"""
+    out = []
+    for table in re.findall(r"<table.*?</table>", html, re.S):
+        heads = re.findall(r"<th>(.*?)</th>", table)
+        body = table.split("<tbody>")[1]
+        rows = [[(a, t) for a, t in re.findall(r"<td([^>]*)>(.*?)</td>", tr, re.S)] for tr in re.findall(r"<tr>(.*?)</tr>", body, re.S)]
+        out.append((heads, rows))
+    return out
+
+
+BREAKDOWN = f"renderMachineBreakdownHtml(computeCandidateAnalysis('{TARGET}'))"
+FAINT = ' style="color:var(--text-faint);"'
+
+
+def test_breakdown_shows_actual_diff(pwa):
+    # 2機種に同じ台番 1〜3 を置き、当日の実績を機種ごとに変える（アイムの台3は実績なし）
+    prev = [row(PREV, m, -100 * (4 - m), t) for t in ("my_juggler", "aim_juggler") for m in (1, 2, 3)]
+    actual = [row(TARGET, 1, 1234), row(TARGET, 2, -567), row(TARGET, 3, 0),
+              row(TARGET, 1, -89, "aim_juggler"), row(TARGET, 2, 4321, "aim_juggler")]
+    tables = breakdown_tables(pwa(BREAKDOWN, data=prev + actual))
+    my = [(' class="pos"', "+1234"), (' class="neg"', "-567"), ("", "0")]
+    aim = [(' class="neg"', "-89"), (' class="pos"', "+4321"), (FAINT, "-")]
+    assert len(tables) == 4  # 機種ごとに「前日の差枚が低い」「差枚数が低い」の2つ
+    for (heads, rows), expected, base in zip(tables, (my, my, aim, aim), ("前日差枚", "差枚合計") * 2):
+        assert heads.index("当日差枚") == heads.index(base) + 1
+        assert [r[1][1] for r in rows] == ["台1", "台2", "台3"]
+        assert [r[heads.index("当日差枚")] for r in rows] == expected
+        assert all(len(r) == len(heads) for r in rows)
+
+
+def test_breakdown_without_actuals_keeps_column_and_order(pwa):
+    past = [row(f"2026-03-{d:02d}", m, (m * 37 + d * 101) % 900 - 600, t)
+            for d in range(1, 10) for m in range(1, 11) for t in ("my_juggler", "aim_juggler")]
+    actual = [row(TARGET, m, 5000 - m * 900, t) for m in range(1, 11) for t in ("my_juggler", "aim_juggler")]
+    without, with_actual = (breakdown_tables(pwa(BREAKDOWN, data=d)) for d in (past, past + actual))
+    assert len(without) == 4
+    for (heads, rows), (heads2, rows2) in zip(without, with_actual):
+        col = heads.index("当日差枚")
+        assert heads == heads2 and len(rows) == 3
+        assert [r[col] for r in rows] == [(FAINT, "-")] * 3
+        assert all(r[col][1] != "-" for r in rows2)
+        drop = lambda rs: [r[:col] + r[col + 1:] for r in rs]
+        assert drop(rows) == drop(rows2)
+
+
+def test_breakdown_empty_rows_span_all_columns(pwa):
+    # 前日データなし（1つ目の表が空）と、最低G数で全台除外（2つ目の表が空）
+    no_prev = breakdown_tables(pwa(BREAKDOWN, data=[row("2026-03-08", 1, -100)]))[0]
+    no_low = breakdown_tables(pwa("document.getElementById('minGamesFilter').value = '10000';" + BREAKDOWN, data=[row(PREV, 1, -100)]))[1]
+    for heads, rows in (no_prev, no_low):
+        assert len(rows) == 1 and f'colspan="{len(heads)}"' in rows[0][0][0]
