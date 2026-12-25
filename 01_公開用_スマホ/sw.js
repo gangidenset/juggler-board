@@ -2,7 +2,7 @@
    - アプリ本体とExcel読み込みライブラリ(SheetJS)を端末に保存し、電波がなくても起動・インポートできるようにする
    - index.html は「ネット優先」：つながれば最新版、つながらなければ保存済みの版を表示
    - アプリを更新して再公開したら CACHE_VERSION の数字を上げる（古い保存分が消えて入れ替わる） */
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const CACHE_NAME = 'juggler-board-' + CACHE_VERSION;
 const XLSX_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
 const PRECACHE = [

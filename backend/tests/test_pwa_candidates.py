@@ -153,7 +153,7 @@ def test_main_candidates_are_rendered_first(pwa):
     data = [row(PREV, 1, -300), row(TARGET, 1, 1234)]
     html = pwa(f"renderCandidateSectionsHtml(computeCandidateAnalysis('{TARGET}'))", data=data)
     heads = re.findall(r"<h3>(.*?)　", html)
-    assert heads == ["前日の差枚が低い候補", "参考: 高設定が使われている可能性が高い候補", "差枚数が低い候補"]
+    assert heads == ["前日の差枚が低い候補", "参考: 差枚数が低い候補"]
     first = html.split("<h3>")[1]
     for text in ("マイジャグラー", "-300", "G数7000", "BB26", "RB20", "設定4以上", "+1234"):
         assert text in first
@@ -169,8 +169,9 @@ WALK = """(async () => {
   while(!ctx && !out.innerHTML.includes('エラー')) await new Promise(r => setTimeout(r, 5));
   if(!ctx) throw new Error(out.innerHTML);
   const st = k => ({days: ctx[k].days, picks: ctx[k].picks, sum: ctx[k].sumDiff, plus: ctx[k].plus, excess: ctx[k].excess});
-  return {prev: st('prev'), high: st('high'), all: st('all'), noPrev: ctx.noPrev, noHigh: ctx.noHigh, html: out.innerHTML,
-    perDay: ctx.perDay.map(d => [d.date, d.pv.map(p => p.m)])};
+  return {prev: st('prev'), low: st('low'), all: st('all'), noPrev: ctx.noPrev, html: out.innerHTML,
+    perDay: ctx.perDay.map(d => [d.date, d.pv.map(p => p.m)]),
+    lowPicks: ctx.perDay.map(d => d.lo.map(p => p.m))};
 })()"""
 
 
@@ -178,11 +179,11 @@ def test_walk_forward_counts_prev_day_independently(pwa):
     data = [row("2026-03-01", 1, -100), row("2026-03-01", 2, -200),
             row("2026-03-02", 1, 900), row("2026-03-02", 2, -300),
             row("2026-03-04", 1, 50), row("2026-03-04", 2, 60)]
-    # 最低G数で高設定期待の候補が全滅しても、前日候補は集計される
+    # 最低G数で「差枚が低い」候補が全滅しても、前日候補は集計される
     got = pwa("document.getElementById('minGamesFilter').value = '9999999';" + WALK % ("2026-03-01", "2026-03-04"), data=data)
     assert got["perDay"] == [["2026-03-01", []], ["2026-03-02", [2, 1]], ["2026-03-04", []]]
     assert got["prev"] == {"days": 1, "picks": 2, "sum": 600, "plus": 1, "excess": [0]}
-    assert (got["high"]["days"], got["all"]["days"], got["noPrev"], got["noHigh"]) == (0, 3, 2, 3)
+    assert (got["low"]["days"], got["all"]["days"], got["noPrev"]) == (0, 3, 2)
     assert "前日差枚が低い 上位3台" in got["html"]
 
 
@@ -218,3 +219,34 @@ def test_prior_mode_default(pwa, saved, expected):
 def test_actual_summary_without_prev_day_candidates(pwa):
     html = pwa(f"renderActualSummaryHtml(computeCandidateAnalysis('{TARGET}'))", data=[row(TARGET, 1, 1000)])
     assert "候補なし" in html.split("<tbody>")[1].split("</tr>")[0]
+
+
+def test_walk_forward_low_diff_matches_screen(pwa):
+    data = [row(f"2026-03-{d:02d}", m, (m * 37 + d * 101) % 900 - 450) for d in range(1, 13) for m in range(1, 21)]
+    got = pwa("(async () => { const wf = await " + WALK % ("2026-03-09", "2026-03-12") + ";"
+              "const pick = f => wf.perDay.map(([d]) => f(computeCandidateAnalysis(d)).map(g => g.machine));"
+              "return {wf, prev: pick(a => a.prevDay.candidates), low: pick(a => a.lowDiffWindows.w1.lowCandidates)}; })()",
+              data=data)
+    assert [m for _, m in got["wf"]["perDay"]] == got["prev"]
+    assert got["wf"]["lowPicks"] == got["low"]
+
+
+# ---- 重い計算は必要になるまで行わない ----
+
+def test_conditional_dist_is_computed_only_when_opened(pwa):
+    data = [row(f"2026-03-{d:02d}", m, m * 10 - 95) for d in range(1, 10) for m in range(1, 21)]
+    got = pwa("let n = 0; const orig = computeTrendAnalysis; computeTrendAnalysis = d => { n++; return orig(d); };"
+              f"document.getElementById('verifyDate').value = '{TARGET}'; renderVerifyTab();"
+              "const before = n; const body = {innerHTML: ''};"
+              f"toggleConditionalDist({{open: true, lastElementChild: body}}, '{TARGET}');"
+              "renderVerifyTab(); ({before, after: n, body: body.innerHTML,"
+              " kept: document.getElementById('tabVerify').innerHTML.includes('台番号末尾')})", data=data)
+    assert (got["before"], got["after"], got["kept"]) == (0, 1, True)
+    assert "日付末尾" in got["body"]
+
+
+def test_settings_save_keeps_working(pwa):
+    # 廃止した設定（配合比・順位指標）が保存されていても、開いて保存できる
+    config = {"hall": "テスト店", "hallId": "TEST", "targets": [1], "scoreWeights": {"week": 1}, "rankMetric": "high4", "tailHalfLife": 60}
+    got = pwa("openSettings(); saveSettings(); [saved('juggler_config_v2').tailHalfLife, priorMode()]", config=config)
+    assert got == [60, "auto"]
