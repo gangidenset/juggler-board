@@ -157,3 +157,41 @@ def test_main_candidates_are_rendered_first(pwa):
     first = html.split("<h3>")[1]
     for text in ("マイジャグラー", "-300", "G数7000", "BB26", "RB20", "設定4以上", "+1234"):
         assert text in first
+
+
+# ---- 検証画面・答え合わせ・AI相談用テキスト ----
+
+WALK = """(async () => {
+  document.getElementById('wfStart').value = '%s'; document.getElementById('wfEnd').value = '%s';
+  let ctx; const orig = renderWalkForwardHtml; renderWalkForwardHtml = c => { ctx = c; return orig(c); };
+  runWalkForward();
+  const out = document.getElementById('wfResult');
+  while(!ctx && !out.innerHTML.includes('エラー')) await new Promise(r => setTimeout(r, 5));
+  if(!ctx) throw new Error(out.innerHTML);
+  const st = k => ({days: ctx[k].days, picks: ctx[k].picks, sum: ctx[k].sumDiff, plus: ctx[k].plus, excess: ctx[k].excess});
+  return {prev: st('prev'), high: st('high'), all: st('all'), noPrev: ctx.noPrev, noHigh: ctx.noHigh, html: out.innerHTML,
+    perDay: ctx.perDay.map(d => [d.date, d.pv.map(p => p.m)])};
+})()"""
+
+
+def test_walk_forward_counts_prev_day_independently(pwa):
+    data = [row("2026-03-01", 1, -100), row("2026-03-01", 2, -200),
+            row("2026-03-02", 1, 900), row("2026-03-02", 2, -300),
+            row("2026-03-04", 1, 50), row("2026-03-04", 2, 60)]
+    # 最低G数で高設定期待の候補が全滅しても、前日候補は集計される
+    got = pwa("document.getElementById('minGamesFilter').value = '9999999';" + WALK % ("2026-03-01", "2026-03-04"), data=data)
+    assert got["perDay"] == [["2026-03-01", []], ["2026-03-02", [2, 1]], ["2026-03-04", []]]
+    assert got["prev"] == {"days": 1, "picks": 2, "sum": 600, "plus": 1, "excess": [0]}
+    assert (got["high"]["days"], got["all"]["days"], got["noPrev"], got["noHigh"]) == (0, 3, 2, 3)
+    assert "前日差枚が低い 上位3台" in got["html"]
+
+
+def test_actual_summary_and_ai_text_include_prev_day(pwa):
+    data = [row(PREV, 1, -300), row(PREV, 2, -700), row(TARGET, 1, 1000), row(TARGET, 2, -400)]
+    got = pwa(f"const a = computeCandidateAnalysis('{TARGET}'); [renderActualSummaryHtml(a), buildAiConsultText(a)]", data=data)
+    first = got[0].split("<tbody>")[1].split("</tr>")[0]
+    assert "前日差枚が低い 上位3台" in first and "2/2台" in first and "+600" in first
+    text = got[1]
+    assert re.findall(r"【(\d)】", re.sub(r"。【2】の7日間", "", text)) == ["1", "2", "3", "4", "5"]
+    assert "【1】前日の差枚が低い候補" in text and "1位: マイジャグラー 台2（前日差枚-700" in text
+    assert "【4】参考" in text

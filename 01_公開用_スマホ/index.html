@@ -313,7 +313,7 @@
         <h2><span class="n">▶</span> 期間まとめて成績検証（ウォークフォワード）</h2>
         <div style="color:var(--text-dim);font-size:11.5px;margin-bottom:8px;line-height:1.6;">
           期間内の実績データがある日ごとに、「その日より前のデータだけ」で候補を選び、当日の実績と答え合わせした結果を集計します。
-          配合比・順位指標・末尾実績の半減期・最低G数は、いまの設定を使います。
+          配合比・順位指標・末尾実績の半減期・最低G数は、いまの設定を使います（どれも「前日差枚が低い 上位3台」には影響しません）。
         </div>
         <div class="controls-row">
           <div class="field"><label>開始日</label><input type="date" id="wfStart"></div>
@@ -2348,7 +2348,8 @@ function renderActualSummaryHtml(analysis){
     <table>
       <thead><tr><th>候補</th><th>実績あり</th><th>差枚合計</th><th>平均差枚</th><th>プラス</th><th>平均推定設定</th><th>平均 設定4以上</th></tr></thead>
       <tbody>
-        ${summarize('高設定期待 上位3台', pick(analysis.highSetting), analysis.highSetting.length)}
+        ${summarize('前日差枚が低い 上位3台', pick(analysis.prevDay.candidates), analysis.prevDay.candidates.length)}
+        ${summarize('参考: 高設定期待 上位3台', pick(analysis.highSetting), analysis.highSetting.length)}
         ${summarize('差枚が低い 上位3台（'+winDef.label+'）', pick(lowList), lowList.length)}
         ${summarize('比較: 当日の全台', all, all.length)}
       </tbody>
@@ -2504,8 +2505,9 @@ function ciVerdict(ci){
 
 /* ============ 期間まとめて成績検証（ウォークフォワード） ============
    期間内で実績データがある日ごとに computeCandidateAnalysisUncached を呼び、
-   候補（高設定期待 上位3台／差枚が低い 上位3台）の当日実績を全台平均と比べて集計する。
+   候補（前日差枚が低い 上位3台／高設定期待 上位3台／差枚が低い 上位3台）の当日実績を全台平均と比べて集計する。
    候補の選定は日付指定検証と同じく「対象日の前日までのデータ」だけを使うので、未来データは混ざらない。
+   候補を出せなかった日は、その候補の集計からだけ除く（ほかの候補や全台平均の集計には影響しない）。
    画面が固まらないよう、数日ずつ setTimeout で区切って処理する。キャッシュは汚さない。
    「全台平均との差」は「その日の候補の平均差枚 − その日の全台平均差枚」の日平均で、誤差幅も出す。 */
 let wfRunId = 0;
@@ -2542,7 +2544,7 @@ function runWalkForward(){
   const ctx = {
     startStr, endStr, winDef: lowDiffWindowByKey(winKey), winKey,
     sw: currentScoreWeights(), metric: currentRankMetric(), hl: tailHalfLife(), minGames: minGamesThreshold(),
-    high: wfNewStats(), low: wfNewStats(), all: wfNewStats(), perDay: [], skipped: 0
+    prev: wfNewStats(), high: wfNewStats(), low: wfNewStats(), all: wfNewStats(), perDay: [], noPrev: 0, noHigh: 0
   };
   const btn = document.getElementById('wfRunBtn');
   btn.disabled = true; btn.textContent = '検証中…';
@@ -2561,16 +2563,18 @@ function runWalkForward(){
       const d = dates[i];
       const a = computeCandidateAnalysisUncached(d);
       const all = [...a.actualMap.values()];
-      if(!all.length || !a.highSetting.length){ ctx.skipped++; continue; }
+      if(!all.length) continue;
+      if(!a.prevDay.candidates.length) ctx.noPrev++;
+      if(!a.highSetting.length) ctx.noHigh++;
       const allAvg = all.reduce((s,r) => s + r.diff, 0) / all.length;
-      const pick = list => list.map(c => a.actualMap.get(c.machineType+'_'+c.machine)).filter(Boolean);
-      const hi = pick(a.highSetting), lo = pick(a.lowDiffWindows[winKey].lowCandidates);
-      wfAdd(ctx.high, hi, allAvg);
-      wfAdd(ctx.low, lo, allAvg);
+      const withActual = list => list.map(c => ({m:c.machine, r:a.actualMap.get(c.machineType+'_'+c.machine)}));
+      const pv = withActual(a.prevDay.candidates), hi = withActual(a.highSetting), lo = withActual(a.lowDiffWindows[winKey].lowCandidates);
+      const acts = list => list.map(p => p.r).filter(Boolean);
+      wfAdd(ctx.prev, acts(pv), allAvg);
+      wfAdd(ctx.high, acts(hi), allAvg);
+      wfAdd(ctx.low, acts(lo), allAvg);
       wfAdd(ctx.all, all, null);
-      ctx.perDay.push({date:d, allAvg, allN:all.length,
-        hi: a.highSetting.map(c => ({m:c.machine, r:a.actualMap.get(c.machineType+'_'+c.machine)})),
-        lo: a.lowDiffWindows[winKey].lowCandidates.map(c => ({m:c.machine, r:a.actualMap.get(c.machineType+'_'+c.machine)}))});
+      ctx.perDay.push({date:d, allAvg, allN:all.length, pv, hi, lo});
     }
     if(i < dates.length){
       out.innerHTML = `<div class="empty">検証中… ${i} / ${dates.length}日</div>`;
@@ -2603,22 +2607,25 @@ function renderWalkForwardHtml(ctx){
   const cell = p => p.r
     ? `台${p.m} <span class="${cls(p.r.diff)}">${fmt(p.r.diff)}</span>`
     : `<span style="color:var(--text-faint);">台${p.m} -</span>`;
+  const cells = list => list.map(cell).join('<br>') || '<span style="color:var(--text-faint);">候補なし</span>';
   const dayRows = ctx.perDay.slice().reverse().map(d => `<tr>
       <td>${d.date}(${WD[weekdayOf(d.date)]})</td>
-      <td>${d.hi.map(cell).join('<br>')}</td>
-      <td>${d.lo.map(cell).join('<br>')}</td>
+      <td>${cells(d.pv)}</td>
+      <td>${cells(d.hi)}</td>
+      <td>${cells(d.lo)}</td>
       <td class="${cls(d.allAvg)}">${fmt(d.allAvg)}（${d.allN}台）</td></tr>`).join('');
   return `
     <div style="color:var(--text-faint);font-size:11px;margin-bottom:8px;">
       期間 ${ctx.startStr} 〜 ${ctx.endStr} ／ 配合比 週間${ctx.sw.week}：末尾${ctx.sw.tail}：トレンド${ctx.sw.trend}：曜日${ctx.sw.weekday}
       ／ 順位指標: ${ctx.metric==='high4'?'設定4以上の確率':'期待設定'} ／ 末尾半減期: ${ctx.hl>0 ? ctx.hl+'日' : 'なし'}
-      ／ 最低G数: ${ctx.minGames || 'なし'}${ctx.skipped ? ` ／ 候補を出せなかった日 ${ctx.skipped}日は除外` : ''}
+      ／ 最低G数: ${ctx.minGames || 'なし'}（前日差枚が低い候補には適用しません）${ctx.noPrev ? ` ／ 前日差枚の候補を出せなかった日 ${ctx.noPrev}日（この候補の集計からだけ除外）` : ''}${ctx.noHigh ? ` ／ 高設定期待の候補を出せなかった日 ${ctx.noHigh}日（この候補の集計からだけ除外）` : ''}
     </div>
     <div class="actual-summary">
     <table>
       <thead><tr><th>候補</th><th>対象</th><th>平均差枚</th><th>全台平均との差（95%の幅）</th><th>プラス率</th><th>平均推定設定</th><th>平均 設定4以上</th><th>全台平均に勝った日</th></tr></thead>
       <tbody>
-        ${row('高設定期待 上位3台', ctx.high, false, 101)}
+        ${row('前日差枚が低い 上位3台', ctx.prev, false, 303)}
+        ${row('参考: 高設定期待 上位3台', ctx.high, false, 101)}
         ${row('差枚が低い 上位3台（'+ctx.winDef.label+'）', ctx.low, false, 202)}
         ${row('比較: 全台', ctx.all, true, 0)}
       </tbody>
@@ -2630,7 +2637,7 @@ function renderWalkForwardHtml(ctx){
       「平均推定設定」「設定4以上」は、当日1日分のG数・BB・RBから推定した値です。
     </div>
     <details class="breakdown"><summary>日別の内訳を表示（${ctx.perDay.length}日）</summary>
-      <table><thead><tr><th>日付</th><th>高設定期待 上位3台</th><th>差枚が低い 上位3台</th><th>当日の全台平均</th></tr></thead>
+      <table><thead><tr><th>日付</th><th>前日差枚が低い 上位3台</th><th>高設定期待 上位3台</th><th>差枚が低い 上位3台</th><th>当日の全台平均</th></tr></thead>
       <tbody>${dayRows}</tbody></table>
     </details>`;
 }
@@ -3032,7 +3039,15 @@ function buildAiConsultText(analysis){
   lines.push(`■ 直近実戦データの集計期間（対象日の前日まで直近7日間）: ${analysis.startStr} 〜 ${analysis.endStr}`);
   lines.push('');
 
-  lines.push(`【1】直近7日間の台別データ（推定設定期待値が高い順。期待値は1〜6の重み付き平均で、6に近いほど高設定寄り）`);
+  const pd = analysis.prevDay;
+  lines.push(`【1】前日の差枚が低い候補（アプリのメイン候補。前日 ${pd.prevDateStr} にマイナスだった台を差枚の低い順に上位3台）`);
+  prevDayNotices(pd).forEach(t => lines.push(`※${t}`));
+  pd.candidates.forEach((g,i) => {
+    lines.push(`  ${i+1}位: ${machineName(g.machineType)} 台${g.machine}（前日差枚${g.diff}／G数${g.games}／BB${g.big}／RB${g.reg}／前日の推定 設定4以上${fmtPct(high4Of(g.est.probs))}）`);
+  });
+  lines.push('');
+
+  lines.push(`【2】直近7日間の台別データ（推定設定期待値が高い順。期待値は1〜6の重み付き平均で、6に近いほど高設定寄り）`);
   if(analysis.weekAgg.length){
     lines.push('機種 / 台番 / 対象日数 / 差枚合計 / G数 / BB / RB / 出率 / 推定設定(期待値) / 信頼度');
     analysis.weekAgg.forEach(g => {
@@ -3043,7 +3058,7 @@ function buildAiConsultText(analysis){
   }
   lines.push('');
 
-  lines.push(`【2】日付末尾${analysis.targetTail}の日の過去実績（対象日自身は除く。全期間から合算${tailHalfLife() > 0 ? "。推定設定は半減期"+tailHalfLife()+"日の時間減衰つき" : ""}${excludeWeekFromTail() ? '。【1】の7日間と重なる日は除外' : ''}）`);
+  lines.push(`【3】日付末尾${analysis.targetTail}の日の過去実績（対象日自身は除く。全期間から合算${tailHalfLife() > 0 ? "。推定設定は半減期"+tailHalfLife()+"日の時間減衰つき" : ""}${excludeWeekFromTail() ? '。【2】の7日間と重なる日は除外' : ''}）`);
   if(analysis.tailAgg.length){
     lines.push('機種 / 台番 / 対象日数 / 差枚合計 / G数 / BB / RB / 推定設定(期待値)');
     analysis.tailAgg.forEach(g => {
@@ -3055,8 +3070,8 @@ function buildAiConsultText(analysis){
   lines.push('');
 
   const sw = analysis.scoreWeights;
-  lines.push(`【3】アプリが機械的に算出した候補（参考情報。週間・末尾実績・末尾トレンド・曜日を 週間${sw.week}:末尾${sw.tail}:トレンド${sw.trend}:曜日${sw.weekday} で重み付き平均し、${analysis.metric==='high4'?'設定4以上の確率':'期待設定'}の高い順）`);
-  lines.push('◯高設定期待候補:');
+  lines.push(`【4】参考: 従来の方法でアプリが算出した候補（週間・末尾実績・末尾トレンド・曜日を 週間${sw.week}:末尾${sw.tail}:トレンド${sw.trend}:曜日${sw.weekday} で重み付き平均し、${analysis.metric==='high4'?'設定4以上の確率':'期待設定'}の高い順）`);
+  lines.push('◯参考: 高設定期待候補:');
   analysis.highSetting.forEach((c,i) => {
     lines.push(`  ${i+1}位: ${machineName(c.machineType)} 台${c.machine}（期待設定${c.scoreExp.toFixed(2)}／設定4以上${fmtPct(c.scoreH4)}／${c.basis}）`);
   });
@@ -3074,7 +3089,7 @@ function buildAiConsultText(analysis){
   lines.push('');
 
   if(analysis.actualMap.size > 0){
-    lines.push(`【4】対象日（${analysis.targetDateStr}）の実績データ（検証用。すでに登録済み）`);
+    lines.push(`【5】対象日（${analysis.targetDateStr}）の実績データ（検証用。すでに登録済み）`);
     lines.push('機種 / 台番 / 差枚 / G数 / BB / RB / その日の推定設定');
     [...analysis.actualMap.values()].forEach(a => {
       const e = estimateSetting(a.machineType, a.games, a.big, a.reg);
