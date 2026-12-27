@@ -2071,12 +2071,12 @@ function renderMachineBreakdownHtml(analysis){
 }
 
 /* ============ 日付指定検証タブ ============ */
-/* 日付送りボタン（◀前日／翌日▶／今日）。入力が空のときは明日を起点にする。 */
+/* 日付送りボタン（◀前日／翌日▶／今日）。入力が空のときは今日を起点にする。 */
 function shiftVerifyDate(delta){
   const input = document.getElementById('verifyDate');
   let base = input.value;
   if(!base || isNaN(new Date(base+'T00:00:00').getTime())){
-    const t = new Date(); t.setDate(t.getDate()+1); base = toDateStr(t);
+    base = toDateStr(new Date());
     delta = 0;
   }
   input.value = shiftDateStr(base, delta);
@@ -2133,8 +2133,7 @@ function renderVerifyTab(){
 
   const input = document.getElementById('verifyDate');
   if(!input.value){
-    const t = new Date(); t.setDate(t.getDate()+1);
-    input.value = toDateStr(t);
+    input.value = toDateStr(new Date());
   }
   const targetDateStr = input.value;
   const targetDateObj = new Date(targetDateStr+'T00:00:00');
