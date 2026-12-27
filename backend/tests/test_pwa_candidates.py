@@ -143,7 +143,7 @@ def test_min_games_filter_is_not_applied(pwa):
     data = [row(PREV, 1, -300), row(PREV, 2, -200)]
     setup = "document.getElementById('minGamesFilter').value = '10000'"
     got = pwa(f"{setup}; const a = computeCandidateAnalysis('{TARGET}');"
-              "({prev: a.prevDay.candidates.map(g => g.machine), week: a.weekAgg.length,"
+              "({prev: a.prevDay.candidates.map(g => g.machine), week: a.lowDiffWindows.w1.agg.length,"
               " html: renderCandidateSectionsHtml(a), breakdown: renderMachineBreakdownHtml(a)})", data=data)
     assert (got["prev"], got["week"]) == ([1, 2], 0)
     assert "台1<" in got["html"] and "台1<" in got["breakdown"]
@@ -193,9 +193,41 @@ def test_actual_summary_and_ai_text_include_prev_day(pwa):
     first = got[0].split("<tbody>")[1].split("</tr>")[0]
     assert "前日差枚が低い 上位3台" in first and "2/2台" in first and "+600" in first
     text = got[1]
-    assert re.findall(r"【(\d)】", re.sub(r"。【2】の7日間", "", text)) == ["1", "2", "3", "4", "5"]
-    assert "【1】前日の差枚が低い候補" in text and "1位: マイジャグラー 台2（前日差枚-700" in text
-    assert "【4】参考" in text
+    assert "【1】メイン: 前日の差枚が低い候補" in text and "1位: マイジャグラー 台2（前日差枚-700" in text
+    assert "【2】参考" in text
+
+
+SECTIONS = r"^【(\d)】"
+
+
+def test_ai_text_follows_current_method(pwa):
+    # 台1: 推定設定は高いが差枚はプラス。台2・台3: 差枚マイナス。一覧は推定設定ではなく差枚の低い順
+    data = [row(PREV, 1, 3000, big=35, reg=35), row(PREV, 2, -700, reg=10), row(PREV, 3, -200),
+            row(PREV, 1, -50, "aim_juggler")]
+    text = pwa(f"buildAiConsultText(computeCandidateAnalysis('{TARGET}'))", data=data)
+    assert re.findall(SECTIONS, text, re.M) == ["1", "2", "3", "4", "5"]
+    week = text.split("\n【4】")[1].split("\n【5】")[0]
+    assert re.findall(r"^(\S+) / 台(\d+) / (\S+) /", week, re.M) == [
+        ("マイジャグラー", "2", "-700"), ("マイジャグラー", "3", "-200"),
+        ("アイムジャグラー", "1", "-50"), ("マイジャグラー", "1", "+3000")]
+    by_type = text.split("\n【3】")[1].split("\n【4】")[0]
+    assert "前日の差枚が低い: 台2(-700)、台3(-200)\n" in by_type and "前日の差枚が低い: 台1(-50)\n" in by_type
+
+
+def test_ai_text_without_prev_day(pwa):
+    text = pwa(f"buildAiConsultText(computeCandidateAnalysis('{TARGET}'))", data=[row("2026-03-01", 1, -100)])
+    assert "メイン候補は出せません" in text
+
+
+def test_ai_text_hides_actual_unless_checked(pwa):
+    data = [row(PREV, 1, -300), row(TARGET, 1, 8765)]
+    got = pwa("const v = () => document.getElementById('aiPromptText').value;"
+              "const box = document.getElementById('aiIncludeActual');"
+              f"openAiPromptForDate('{TARGET}'); const off = v(); box.checked = true; refreshAiPromptText(); const on = v();"
+              f"openAiPromptForDate('{TARGET}'); ({{off, on, again: v(), hidden: document.getElementById('aiActualRow').hidden}})", data=data)
+    assert "8765" not in got["off"] and "【6】" not in got["off"] and "狙い台（最大3台" in got["off"]
+    assert "+8765" in got["on"] and re.findall(SECTIONS, got["on"], re.M)[-1] == "6"
+    assert got["again"] == got["off"] and got["hidden"] is False
 
 
 # ---- 狙い目の日・事前確率の既定値 ----

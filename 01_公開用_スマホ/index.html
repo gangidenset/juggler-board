@@ -445,6 +445,9 @@
     </div>
     <label style="margin-top:0;">カスタム条件（任意・保存され、次回以降も自動的に先頭へ付与されます）</label>
     <textarea id="aiPromptPrefix" placeholder="例: 予算は1日2万円まで。攻めすぎず手堅い立ち回りを優先。狙い台は最大3台まで提案してほしい。" style="width:100%;height:70px;background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 9px;font-size:12.5px;line-height:1.5;resize:vertical;margin-bottom:8px;" onchange="saveAiPromptPrefix()"></textarea>
+    <div id="aiActualRow" hidden>
+      <label style="display:flex;align-items:center;gap:8px;margin:0 0 8px;"><input type="checkbox" id="aiIncludeActual" style="width:auto;margin:0;flex:none;" onchange="refreshAiPromptText()"><span>対象日の実績も含める（答え合わせ用。予想を頼むときはオフ）</span></label>
+    </div>
     <textarea id="aiPromptText" readonly style="width:100%;height:320px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font-family:var(--mono, monospace);font-size:12px;line-height:1.6;resize:vertical;"></textarea>
     <div style="display:flex;gap:8px;margin-top:16px;">
       <button class="btn secondary" onclick="closeModal('aiPromptModal')">閉じる</button>
@@ -1918,7 +1921,6 @@ function computeCandidateAnalysisUncached(targetDateStr){
     priorModeUsed: ctx ? 'auto' : 'manual'
   };
   LOWDIFF_WINDOWS.forEach(w => lazy(analysis.lowDiffWindows, w.key, () => computeLowDiffWindow(targetDateStr, w.days, minGames)));
-  lazy(analysis, 'weekAgg', () => analysis.lowDiffWindows.w1.agg.slice().sort((a,b) => b.est.expected - a.est.expected));
   // 対象日より前の、同じ日付末尾の実績。直近7日間と重なる日は、設定に応じて除く
   lazy(analysis, 'tailAgg', () => {
     const rowsAll = rowsForTailBefore(targetTail, targetDateStr);
@@ -2421,51 +2423,47 @@ function withAiPromptPrefix(text){
 }
 
 /* ============ AI相談用テキスト作成 ============ */
-function buildAiConsultText(analysis){
+/* 画面の候補と同じ判定方法（前日の差枚が低い順がメイン、期間の差枚合計が低い順が参考）で文章を作る。
+   推定設定・日付末尾は順位に使っていないので、補足として渡す。
+   opts.includeActual: 対象日の実績も載せる（答え合わせ用）。予想に結果が混ざらないよう、既定では載せない。 */
+function buildAiConsultText(analysis, opts){
+  const withActual = !!(opts && opts.includeActual) && analysis.actualMap.size > 0;
+  const signed = v => (v > 0 ? '+' : '') + v;
+  const pd = analysis.prevDay;
+  const hotLabel = hotDayLabel(analysis.targetDateStr);
+  const minGames = minGamesThreshold();
   const lines = [];
-  lines.push(`あなたはジャグラーシリーズの実戦データ分析に詳しいアドバイザーです。以下は「${CONFIG.hall}」の実戦データをもとに算出した設定推測情報です。この情報をもとに、対象日にどの台で高設定が使われていそうか、逆にどの台は避けたほうがよさそうかを、理由とあわせて考察してください。日付末尾による設定変更の傾向（同じ末尾の日を優遇する/しないクセなど）や、前日と直近の差枚状況（据え置き・高稼働による設定変更期待など）も考慮してください。`);
+  lines.push(`あなたはジャグラーシリーズの実戦データ分析に詳しいアドバイザーです。以下は「${CONFIG.hall}」の実戦データです。${withActual ? '対象日の候補がどうだったかを、実績と照らし合わせて振り返ってください。' : '対象日にどの台を狙うか、どの台を避けるかを考察してください。'}`);
+  lines.push('');
+  lines.push('■ 判定方法（この優先順位で考えてください）');
+  lines.push('1. メイン: 対象日の前日にマイナスだった台を、差枚の低い順に見る（【1】【3】）');
+  lines.push('2. 参考: 直近1〜4週間の差枚合計が低い台を見る（【2】【3】）。メイン候補と重なる台は、根拠が増えたものとして扱う');
+  lines.push('3. 補足: 推定設定・日付末尾の実績（【4】【5】）は順位の計算に使っていない。推定設定が高いという理由だけで狙い台にしない');
+  lines.push('');
+  lines.push('■ 注意');
+  lines.push('・候補は差枚の傾向をもとにしたもので、実際の設定を示すものではない。断定しない');
+  lines.push('・G数や対象日数が少ない台は、偶然の影響が大きいので確信度を下げる');
+  lines.push('・データにない情報（イベント・店の方針など）を推測で補わない');
   lines.push('');
   lines.push(`■ 対象日: ${analysis.targetLabel}（日付末尾: ${analysis.targetTail}）`);
-  lines.push(`■ 直近実戦データの集計期間（対象日の前日まで直近7日間）: ${analysis.startStr} 〜 ${analysis.endStr}`);
+  if(hotLabel) lines.push(`■ ${hotLabel}: 順位の計算には使っていない`);
   lines.push('');
 
-  const pd = analysis.prevDay;
-  lines.push(`【1】前日の差枚が低い候補（アプリのメイン候補。前日 ${pd.prevDateStr} にマイナスだった台を差枚の低い順に上位3台）`);
+  lines.push(`【1】メイン: 前日の差枚が低い候補（前日 ${pd.prevDateStr} にマイナスだった台を、全機種横断で差枚の低い順に上位3台）`);
   prevDayNotices(pd).forEach(t => lines.push(`※${t}`));
+  if(pd.status === 'noData') lines.push('※メイン候補は出せません。それより前の日のデータで代用せず、【2】以降は参考として扱ってください');
   pd.candidates.forEach((g,i) => {
-    lines.push(`  ${i+1}位: ${machineName(g.machineType)} 台${g.machine}（前日差枚${g.diff}／G数${g.games}／BB${g.big}／RB${g.reg}／前日の推定 設定4以上${fmtPct(high4Of(g.est.probs))}）`);
+    lines.push(`  ${i+1}位: ${machineName(g.machineType)} 台${g.machine}（前日差枚${g.diff}／G数${g.games}／BB${g.big}／RB${g.reg}／補足: 前日の推定 設定4以上${fmtPct(high4Of(g.est.probs))}）`);
   });
   lines.push('');
 
-  lines.push(`【2】直近7日間の台別データ（推定設定期待値が高い順。期待値は1〜6の重み付き平均で、6に近いほど高設定寄り）`);
-  if(analysis.weekAgg.length){
-    lines.push('機種 / 台番 / 対象日数 / 差枚合計 / G数 / BB / RB / 出率 / 推定設定(期待値) / 信頼度');
-    analysis.weekAgg.forEach(g => {
-      lines.push(`${machineName(g.machineType)} / 台${g.machine} / ${g.days}日 / ${g.diff>=0?'+':''}${g.diff} / ${g.games} / ${g.big} / ${g.reg} / ${g.der.payoutRate.toFixed(1)}% / 設定${g.est.best}(期待値${g.est.expected.toFixed(2)}) / ${g.est.confidence}`);
-    });
-  } else {
-    lines.push('（該当データなし）');
-  }
-  lines.push('');
-
-  lines.push(`【3】日付末尾${analysis.targetTail}の日の過去実績（対象日自身は除く。全期間から合算${tailHalfLife() > 0 ? "。推定設定は半減期"+tailHalfLife()+"日の時間減衰つき" : ""}${excludeWeekFromTail() ? '。【2】の7日間と重なる日は除外' : ''}）`);
-  if(analysis.tailAgg.length){
-    lines.push('機種 / 台番 / 対象日数 / 差枚合計 / G数 / BB / RB / 推定設定(期待値)');
-    analysis.tailAgg.forEach(g => {
-      lines.push(`${machineName(g.machineType)} / 台${g.machine} / ${g.days}日 / ${g.diff>=0?'+':''}${g.diff} / ${g.games} / ${g.big} / ${g.reg} / 設定${g.est.best}(期待値${g.est.expected.toFixed(2)})`);
-    });
-  } else {
-    lines.push('（該当データなし）');
-  }
-  lines.push('');
-
-  lines.push('【4】参考: 差枚合計が低い候補（直近1〜4週間）');
+  lines.push('【2】参考: 差枚合計が低い候補（全機種横断で上位3台。直近1〜4週間）');
   LOWDIFF_WINDOWS.forEach(w => {
     const wd = analysis.lowDiffWindows[w.key];
-    lines.push(`◯差枚数が低い候補（${w.label}＝${wd.startStr}〜${wd.endStr}の差枚合計が低い順）:`);
+    lines.push(`◯${w.label}（${wd.startStr}〜${wd.endStr}）`);
     if(wd.lowCandidates.length){
       wd.lowCandidates.forEach((g,i) => {
-        lines.push(`  ${i+1}位: ${machineName(g.machineType)} 台${g.machine}（差枚${g.diff>=0?'+':''}${g.diff}）`);
+        lines.push(`  ${i+1}位: ${machineName(g.machineType)} 台${g.machine}（差枚合計${signed(g.diff)}／${g.days}日／G数${g.games}）`);
       });
     } else {
       lines.push('  （該当データなし）');
@@ -2473,25 +2471,77 @@ function buildAiConsultText(analysis){
   });
   lines.push('');
 
-  if(analysis.actualMap.size > 0){
-    lines.push(`【5】対象日（${analysis.targetDateStr}）の実績データ（検証用。すでに登録済み）`);
+  const weekLow = analysis.lowDiffWindows.w1.agg; // 差枚合計の低い順
+  lines.push('【3】機種ごとの候補（同じ機種の台どうしで比較した上位3台）');
+  const top3 = (list, id) => list.filter(g => g.machineType === id).slice(0,3)
+    .map(g => `台${g.machine}(${signed(g.diff)})`).join('、') || 'なし';
+  const typeIds = MACHINES.map(m => m.id).filter(id => pd.ranked.some(g => g.machineType === id) || weekLow.some(g => g.machineType === id));
+  typeIds.forEach(id => {
+    lines.push(`◯${machineName(id)}`);
+    lines.push(`  前日の差枚が低い: ${pd.status === 'noData' ? '前日データなし' : top3(pd.ranked, id)}`);
+    lines.push(`  直近1週間の差枚合計が低い: ${top3(weekLow, id)}`);
+  });
+  if(!typeIds.length) lines.push('（該当データなし）');
+  lines.push('');
+
+  lines.push(`【4】補足: 直近7日間の台別データ（${analysis.startStr}〜${analysis.endStr}。差枚合計の低い順${minGames > 0 ? `。合計${minGames}G以上の台のみ` : ''}）`);
+  if(weekLow.length){
+    const prevDiff = new Map(rowsForDateExact(pd.prevDateStr).map(r => [r.machineType+'_'+r.machine, r.diff]));
+    lines.push('機種 / 台番 / 前日差枚 / 差枚合計 / 対象日数 / G数 / BB / RB / 出率 / 推定設定(期待値) / 信頼度');
+    weekLow.forEach(g => {
+      const d = prevDiff.get(g.machineType+'_'+g.machine);
+      lines.push(`${machineName(g.machineType)} / 台${g.machine} / ${d === undefined ? '-' : signed(d)} / ${signed(g.diff)} / ${g.days}日 / ${g.games} / ${g.big} / ${g.reg} / ${g.der.payoutRate.toFixed(1)}% / 設定${g.est.best}(期待値${g.est.expected.toFixed(2)}) / ${g.est.confidence}`);
+    });
+  } else {
+    lines.push('（該当データなし）');
+  }
+  lines.push('');
+
+  lines.push(`【5】補足: 日付末尾${analysis.targetTail}の日の過去実績（対象日より前の合算。差枚合計の低い順${tailHalfLife() > 0 ? `。推定設定は半減期${tailHalfLife()}日の時間減衰つき` : ''}${excludeWeekFromTail() ? '。直近7日間と重なる日は除外' : ''}）`);
+  if(analysis.tailAgg.length){
+    lines.push('機種 / 台番 / 差枚合計 / 対象日数 / G数 / BB / RB / 推定設定(期待値)');
+    analysis.tailAgg.slice().sort((a,b) => a.diff - b.diff || a.machine - b.machine).forEach(g => {
+      lines.push(`${machineName(g.machineType)} / 台${g.machine} / ${signed(g.diff)} / ${g.days}日 / ${g.games} / ${g.big} / ${g.reg} / 設定${g.est.best}(期待値${g.est.expected.toFixed(2)})`);
+    });
+  } else {
+    lines.push('（該当データなし）');
+  }
+  lines.push('');
+
+  if(withActual){
+    lines.push(`【6】対象日（${analysis.targetDateStr}）の実績データ（答え合わせ用）`);
     lines.push('機種 / 台番 / 差枚 / G数 / BB / RB / その日の推定設定');
     [...analysis.actualMap.values()].forEach(a => {
       const e = estimateSetting(a.machineType, a.games, a.big, a.reg);
-      lines.push(`${machineName(a.machineType)} / 台${a.machine} / ${a.diff>=0?'+':''}${a.diff} / ${a.games} / ${a.big} / ${a.reg} / 設定${e.best}(期待値${e.expected.toFixed(2)})`);
+      lines.push(`${machineName(a.machineType)} / 台${a.machine} / ${signed(a.diff)} / ${a.games} / ${a.big} / ${a.reg} / 設定${e.best}(期待値${e.expected.toFixed(2)})`);
     });
     lines.push('');
+    lines.push('■ 回答の形式（冒頭にカスタム条件がある場合は、そちらを優先）');
+    lines.push('1. 【1】【2】の候補の結果: 台ごとの差枚と、当日の全台平均との比較');
+    lines.push('2. うまくいった点・外れた点（1日分の結果だけで判定方法の良し悪しを断定しない）');
+    lines.push('3. 次に確認するとよいこと');
+  } else {
+    lines.push('■ 回答の形式（冒頭にカスタム条件がある場合は、そちらを優先）');
+    lines.push('1. 狙い台（最大3台、優先順）: 機種・台番／根拠にした数値／確信度（高・中・低）');
+    lines.push('2. 避けたい台（最大3台）: 機種・台番／理由。はっきりした根拠がなければ「なし」');
+    lines.push('3. 全体の注意点: データの不足や、判断が分かれる点');
+    lines.push('根拠の弱い台で無理に3台を埋めず、簡潔に答えてください。');
   }
-
-  lines.push('上記データから、対象日に高設定が使われていそうな台と、その根拠（週間の稼働状況・末尾の傾向・差枚の推移など）を、簡潔に整理して教えてください。');
   return lines.join('\n');
 }
 
-function openAiPromptForDate(targetDateStr){
-  const analysis = computeCandidateAnalysis(targetDateStr);
-  lastAiBaseText = buildAiConsultText(analysis);
-  document.getElementById('aiPromptPrefix').value = loadAiPromptPrefix();
+let aiPromptDate = '';
+/* 「対象日の実績も含める」の切り替えでも呼ばれる */
+function refreshAiPromptText(){
+  lastAiBaseText = buildAiConsultText(computeCandidateAnalysis(aiPromptDate), {includeActual: document.getElementById('aiIncludeActual').checked});
   document.getElementById('aiPromptText').value = withAiPromptPrefix(lastAiBaseText);
+}
+function openAiPromptForDate(targetDateStr){
+  aiPromptDate = targetDateStr;
+  document.getElementById('aiPromptPrefix').value = loadAiPromptPrefix();
+  document.getElementById('aiIncludeActual').checked = false; // 開くたびに「含めない」に戻す
+  document.getElementById('aiActualRow').hidden = !computeCandidateAnalysis(targetDateStr).actualMap.size;
+  refreshAiPromptText();
   document.getElementById('aiPromptModal').classList.add('open');
 }
 
